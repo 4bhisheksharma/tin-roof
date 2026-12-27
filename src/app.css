@@ -1,0 +1,373 @@
+/* Dusk in the monsoon. The controls sit in the dark at the bottom of the yard,
+   as a row of glasses left out in the rain. */
+:root {
+  --ground: #16312a;
+  --ink: #f3f1e4;
+  --font: 'Laila', Georgia, serif;
+  --display: 'Laila', Georgia, serif;
+  --bar-weight: 700;
+  --tag: #f3f1e4;
+  --tag-ink: #45606b;
+  --focus: #fff;
+  --sheet: #f3f1e4;
+  --sheet-ink: #1d3a32;
+  --water: #4b938f;
+}
+
+body {
+  font-size: 1.0625rem;
+}
+
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overflow: clip;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.bar {
+  pointer-events: none;
+}
+
+.home,
+.bar-tools {
+  pointer-events: auto;
+}
+
+.bar-name {
+  font-size: 1.3125rem;
+}
+
+.left {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.porch {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 max(0.625rem, env(safe-area-inset-right)) calc(0.75rem + env(safe-area-inset-bottom)) max(0.625rem, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.hole {
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  margin: 0 -0.625rem;
+  padding: 0.75rem 1.25rem 0;
+  text-align: center;
+}
+
+.call {
+  max-width: 20rem;
+  margin: 0 auto;
+  font: 500 clamp(1.375rem, 6vw, 1.875rem) / 1.25 var(--display);
+  text-shadow: 0 1px 14px rgb(24 44 52 / 0.7);
+  text-wrap: balance;
+  animation: call 700ms ease-out;
+}
+
+.later {
+  font-size: clamp(1.1875rem, 5vw, 1.4375rem);
+  animation:
+    call 700ms ease-out,
+    leave 1.2s 9s forwards;
+}
+
+@keyframes call {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.moods,
+.mixer {
+  pointer-events: auto;
+}
+
+.moods {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0.125rem 0 0.5rem;
+}
+
+.moods button {
+  min-height: 2.5rem;
+  padding: 0.0625rem 0.8125rem 0;
+  border-radius: 2rem;
+  font-weight: 500;
+  font-size: 1rem;
+  transition:
+    background-color 200ms,
+    color 200ms;
+}
+
+.moods button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #1d3a32;
+}
+
+.mixer {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.375rem 0.3125rem;
+  width: min(100%, 27rem);
+}
+
+.part {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+.part input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.glass {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 3.75rem;
+  height: clamp(3.25rem, 9.5vh, 4.5rem);
+  overflow: hidden;
+  border: 2px solid rgb(243 241 228 / 0.2);
+  border-radius: 0.375rem 0.375rem 0.875rem 0.875rem;
+  background: rgb(243 241 228 / 0.07);
+  color: rgb(243 241 228 / 0.72);
+  cursor: ns-resize;
+  touch-action: none;
+  transition:
+    border-color 200ms,
+    color 200ms;
+}
+
+.glass[data-on] {
+  border-color: rgb(243 241 228 / 0.5);
+  color: var(--ink);
+}
+
+.part input:focus-visible + .glass {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.water {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#8fc7c0 0, #8fc7c0 2px, var(--water) 2px, #2f6f6e);
+  transform: translateY(calc((1 - var(--level)) * 100% + (1 - min(1, var(--level) * 20)) * 4px));
+  transition: transform 160ms ease-out;
+}
+
+.glyph {
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.name {
+  max-width: 100%;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.note {
+  position: absolute;
+  left: 50%;
+  bottom: calc(15rem + env(safe-area-inset-bottom));
+  padding: 0.5rem 1.125rem;
+  border-radius: 2rem;
+  background: var(--ink);
+  color: #1d3a32;
+  font-weight: 500;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.note:empty {
+  display: none;
+}
+
+/* Nobody has touched anything for a while. */
+.bar,
+.moods,
+.mixer {
+  transition: opacity 500ms;
+}
+
+[data-idle] :is(.bar, .moods, .mixer),
+[data-asleep] :is(.bar, .moods, .mixer, .call) {
+  opacity: 0;
+  transition-duration: 2.5s;
+}
+
+[data-idle] :is(.bar, .moods, .mixer):focus-within {
+  opacity: 1;
+}
+
+.veil {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+}
+
+.goodnight {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.25rem;
+  font: 500 clamp(2rem, 9vw, 3.25rem) / 1.2 var(--display);
+  animation: call 2s ease-out;
+}
+
+.goodnight small {
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+
+.naps {
+  margin-top: 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.naps button {
+  min-height: 3rem;
+  border-radius: 0.75rem;
+  background: rgb(29 58 50 / 0.09);
+  font-weight: 500;
+  font-size: 1.0625rem;
+  transition: background-color 150ms;
+}
+
+.naps button[aria-pressed='true'] {
+  background: #1d3a32;
+  color: #f3f1e4;
+}
+
+@media (hover: hover) {
+  .moods button:hover:not([aria-pressed='true']) {
+    background: rgb(243 241 228 / 0.14);
+  }
+
+  .naps button:hover:not([aria-pressed='true']) {
+    background: rgb(29 58 50 / 0.17);
+  }
+
+  .glass:hover {
+    border-color: rgb(243 241 228 / 0.8);
+  }
+}
+
+/* One long row wherever it fits. */
+@media (min-width: 640px) {
+  .mixer {
+    grid-template-columns: repeat(12, minmax(0, 3.75rem));
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .note {
+    bottom: calc(10.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 1000px) {
+  .mixer {
+    gap: 0.75rem;
+  }
+}
+
+/* Sideways phones have no height to spare, so the ready mixes move up beside the name. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .moods {
+    position: absolute;
+    z-index: 6;
+    top: -3rem;
+    left: 50%;
+    padding: 0;
+    transform: translateX(-50%);
+  }
+
+  .moods button {
+    min-height: 2.75rem;
+  }
+
+  .mixer {
+    grid-template-columns: repeat(12, minmax(0, 3.5rem));
+    justify-content: center;
+    gap: 0.375rem;
+    width: 100%;
+  }
+
+  .glass {
+    height: 3rem;
+  }
+
+  .call {
+    max-width: none;
+    font-size: 1.3125rem;
+  }
+
+  .hole {
+    padding-top: 0;
+  }
+
+  .note {
+    bottom: 5.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water {
+    transition: none;
+  }
+
+  .call {
+    animation: none;
+  }
+
+  .later {
+    animation: leave 1ms 9s forwards;
+  }
+}
