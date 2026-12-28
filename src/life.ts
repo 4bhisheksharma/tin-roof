@@ -1,5 +1,5 @@
 import { clamp, lerp, seeded } from './kit/maths.ts'
-import { box, dot, FLOOR, glow, HEARTH, line, shade, shape, type Ink } from './house.ts'
+import { box, dot, FLOOR, glow, HEARTH, line, puddles, RIDGE, shade, shape, type Ink } from './house.ts'
 
 /** Grandfather on his cot. `breath` is how full his lungs are, from 0 to 1. */
 export const COT = [-20.5, FLOOR] as const
@@ -123,38 +123,68 @@ export function drawFire(c: Ink, size: number, time: number) {
   }
 }
 
-/** The pressure cooker. `lift` is how far the steam has pushed up the weight. */
-export const SPOUT = [HEARTH[0] - 0.2, HEARTH[1] - 8.3] as const
-export function drawCooker(c: Ink, lift: number, time: number) {
-  const [x, y] = [HEARTH[0], HEARTH[1] - 3.2]
-  const jump = lift * Math.abs(Math.sin(time * 41)) * 0.22
+/** Rice on the stove. `lift` is how hard it is boiling, from 0 to 1. */
+export const SPOUT = [HEARTH[0] - 0.2, HEARTH[1] - 7.4] as const
+export function drawPot(c: Ink, lift: number, time: number) {
+  const rattle = lift * Math.max(0, Math.sin(time * 5.3) * Math.sin(time * 1.7))
   c.save()
-  c.translate(x, y - jump * 0.3)
-  box(c, 2.3, -3.1, 3.5, 0.72, '#20282c', 0.3)
-  box(c, -3.7, -2.9, 1.3, 0.62, '#20282c', 0.25)
-  c.fillStyle = shade(c, [-2.8, 0], [2.8, 0], [0, '#7d8a8e'], [0.24, '#eef2f1'], [0.55, '#b5c0c2'], [1, '#69757a'])
+  c.translate(HEARTH[0], HEARTH[1] - 3.2)
+  c.fillStyle = shade(c, [-3, 0], [3, 0], [0, '#6d5a4c'], [0.22, '#e9d3ae'], [0.5, '#b08d66'], [1, '#54423a'])
   c.beginPath()
-  c.moveTo(-2.75, -2.9)
-  c.lineTo(-2.55, -0.5)
-  c.quadraticCurveTo(-2.4, 0, -1.9, 0)
-  c.lineTo(1.9, 0)
-  c.quadraticCurveTo(2.4, 0, 2.55, -0.5)
-  c.lineTo(2.75, -2.9)
+  c.moveTo(-2.3, -3.2)
+  c.bezierCurveTo(-3.9, -2.4, -3.5, 0, -1.7, 0)
+  c.lineTo(1.7, 0)
+  c.bezierCurveTo(3.5, 0, 3.9, -2.4, 2.3, -3.2)
   c.fill()
+  // Soot where the flames lick it.
+  c.fillStyle = shade(c, [0, -1.4], [0, 0], [0, 'rgb(30 20 18 / 0)'], [1, 'rgb(30 20 18 / 0.7)'])
+  c.fillRect(-3.1, -1.4, 6.2, 1.4)
+  box(c, -2.75, -3.6, 5.5, 0.55, '#d9bf96', 0.27)
+  c.translate(0, -rattle * 0.24)
+  c.rotate(rattle * 0.035)
+  c.fillStyle = shade(c, [-2.4, 0], [2.4, 0], [0, '#8d7a68'], [0.3, '#f1e2c4'], [1, '#7d6350'])
   c.beginPath()
-  c.moveTo(-2.95, -2.75)
-  c.quadraticCurveTo(-2.6, -3.9, 0, -4)
-  c.quadraticCurveTo(2.6, -3.9, 2.95, -2.75)
+  c.moveTo(-2.45, -3.6)
+  c.quadraticCurveTo(0, -5.1, 2.45, -3.6)
   c.fill()
-  line(c, [[-2.9, -2.75], [2.9, -2.75]], 0.26, '#5b676c')
-  box(c, -0.34, -4.6, 0.68, 0.7, '#69757a')
-  box(c, -0.72, -5.3 - lift * 0.32 - jump, 1.44, 0.86, '#2c3438', 0.26)
+  dot(c, 0, -4.6, 0.46, 0.38, '#5a4030')
   c.restore()
 }
 
-/** The dog. `bark` runs from 0 to 1 and back with each woof. */
+/** An owl keeping dry under nothing at all, on the ridge. `hoot` puffs up its chest, `turn` is where it looks. */
+export const OWL = [-19.5, RIDGE - 0.7] as const
+export function drawOwl(c: Ink, hoot: number, turn: number, shut: number) {
+  c.save()
+  c.translate(...OWL)
+  c.scale(1.12, 1.12)
+  const [coat, dark, pale] = ['#8a6b52', '#5f4738', '#d9bf98']
+  shape(c, dark, [[-0.7, -0.4], [0.7, -0.4], [0.45, 1.3], [-0.45, 1.3]])
+  dot(c, 0, -1.7, 1.4 + hoot * 0.16, 1.95, coat)
+  for (const side of [-1, 1]) dot(c, side * (1.12 + hoot * 0.12), -1.6, 0.44, 1.5, dark, side * -0.12)
+  dot(c, 0, -1.45, 0.86 + hoot * 0.22, 1.45, pale)
+  for (let y = 0; y < 4; y++) for (let x = -1; x < 2; x++) dot(c, x * 0.42 + (y % 2 ? 0.2 : 0), -2.15 + y * 0.42, 0.09, 0.15, coat)
+  for (const side of [-0.45, 0.45]) dot(c, side, 0.16, 0.28, 0.17, '#d99a3e')
+  c.translate(turn * 0.24, -3.55 - hoot * 0.1)
+  c.rotate(turn * 0.08)
+  dot(c, 0, 0, 1.38, 1.14, coat)
+  for (const side of [-1, 1]) {
+    shape(c, dark, [[side * 0.5, -0.9], [side * 1.28, -1.65], [side * 1.24, -0.4]])
+    const x = side * 0.52 + turn * 0.16
+    dot(c, x, 0.02, 0.6, 0.62, pale)
+    if (shut) line(c, [[x - 0.32, 0.06], [x, 0.2], [x + 0.32, 0.06]], 0.13, dark)
+    else {
+      dot(c, x, 0, 0.4, 0.4, '#f0b23c')
+      dot(c, x + turn * 0.08, 0, 0.23, 0.23, '#1d1512')
+      dot(c, x + turn * 0.08 - 0.08, -0.09, 0.07, 0.07, '#fff')
+    }
+  }
+  shape(c, '#4a3a2e', [[turn * 0.2 - 0.17, 0.2], [turn * 0.2 + 0.17, 0.2], [turn * 0.2, 0.62]])
+  c.restore()
+}
+
+/** The dog, who minds nothing. Wakes for a moment if someone says hello. */
 export const DOG = [0.9, FLOOR] as const
-export function drawDog(c: Ink, bark: number, awake: number, time: number) {
+export function drawDog(c: Ink, breath: number, awake: number, time: number) {
   const [coat, dark, pale] = ['#b98350', '#8f5f38', '#e6cfa8']
   c.save()
   c.translate(...DOG)
@@ -166,30 +196,21 @@ export function drawDog(c: Ink, bark: number, awake: number, time: number) {
   line(c, [[0, 0.6], [1.3, 0.1], [1.7, -1.2], [0.9, -1.9]], 0.95, coat)
   dot(c, 0.9, -1.9, 0.5, 0.5, pale)
   c.restore()
-  dot(c, 1.4, -1.5, 4, 1.62, coat)
+  dot(c, 1.4, -1.5 - breath * 0.1, 4, 1.62 + breath * 0.12, coat)
   dot(c, 3.4, -1.45, 2, 1.5, coat)
   dot(c, 1.2, -0.7, 3, 0.7, pale)
   dot(c, 2.8, -0.42, 1.8, 0.46, coat)
   c.save()
   // The head lies on its paws until there's something to say.
   c.translate(-2.3, lerp(-1.4, -3, awake))
-  c.rotate(lerp(0.1, -0.24 - bark * 0.2, awake))
+  c.rotate(lerp(0.1, -0.24, awake))
   line(c, [[1.6, 0.8], [0.2, 0.1]], 1.7, coat)
   dot(c, 0, 0, 1.55, 1.32, coat)
   dot(c, -1.35, 0.42, 1.15, 0.62, pale)
-  if (bark > 0.05) {
-    c.fillStyle = '#7a2f2c'
-    c.beginPath()
-    c.moveTo(-0.7, 0.62)
-    c.lineTo(-2.3, 0.62)
-    c.lineTo(-1.7, 0.7 + bark * 1.25)
-    c.lineTo(-0.9, 0.7 + bark * 0.8)
-    c.fill()
-  }
   dot(c, -2.32, 0.08, 0.36, 0.3, '#2a1c16')
   if (awake > 0.4) dot(c, -0.62, -0.32, 0.22, 0.27, '#2a1c16')
   else line(c, [[-0.95, -0.26], [-0.6, -0.16], [-0.3, -0.3]], 0.17, '#3a261b')
-  shape(c, dark, [[0.1, -1], [1.3, -1.9 - bark * 0.2], [1.75, 0.3], [0.9, 0.2]])
+  shape(c, dark, [[0.1, -1], [1.3, -1.9], [1.75, 0.3], [0.9, 0.2]])
   c.restore()
   dot(c, -2.6, -0.34, 1.6, 0.42, pale)
   c.restore()
@@ -248,14 +269,37 @@ export function drawCricket(c: Ink, buzz: number, sway: number) {
   c.restore()
 }
 
-/** Light from the windows and the fire, strongest near the wall. */
+/** Light from the windows and the fire: on the wall, out over the step, and lying in the wet. */
 export function drawLamps(c: Ink, fire: number, lamp: number, flicker: number) {
   c.save()
   c.globalCompositeOperation = 'lighter'
-  if (lamp > 0) glow(c, -17.9, -26.8, 17, '255 190 104', 0.3 * lamp)
+  if (lamp > 0) {
+    glow(c, -17.9, -26.8, 19, '255 186 100', 0.34 * lamp)
+    pool(c, -18, -7.4, 17, 3.4, '255 176 92', 0.3 * lamp)
+  }
   if (fire > 0) {
     glow(c, HEARTH[0], HEARTH[1] - 1.2, 9 + flicker, '255 150 60', 0.62 * fire)
-    glow(c, HEARTH[0], HEARTH[1] + 2, 25 + flicker * 2, '255 130 50', 0.17 * fire)
+    glow(c, HEARTH[0], HEARTH[1] + 1, 27 + flicker * 2, '255 136 54', 0.25 * fire)
+    pool(c, HEARTH[0], -7.2, 20, 3.8, '255 150 66', 0.4 * fire)
   }
+  // Each puddle holds a broken piece of the window above it.
+  c.beginPath()
+  for (const [x, y, rx, ry] of puddles) c.ellipse(x, y, rx * 0.8, ry * 0.95, 0, 0, 7)
+  c.clip()
+  for (const [x, much, colour] of [[-18, lamp, '255 196 116'], [HEARTH[0], fire, '255 160 80']] as const) {
+    if (much <= 0) continue
+    for (let i = 0; i < 7; i++) {
+      const y = -5.2 + i * 0.78
+      dot(c, x + Math.sin(i * 2.4 + flicker * 0.5) * 0.9, y, 3.6 - i * 0.2, 0.22, `rgb(${colour} / ${0.34 * Math.min(1, much)})`)
+    }
+  }
+  c.restore()
+}
+
+function pool(c: Ink, x: number, y: number, rx: number, ry: number, colour: string, strength: number) {
+  c.save()
+  c.translate(x, y)
+  c.scale(1, ry / rx)
+  glow(c, 0, 0, rx, colour, strength)
   c.restore()
 }

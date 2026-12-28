@@ -1,9 +1,9 @@
 import { calm, eachFrame, fitCanvas } from './kit/frame.ts'
 import { between, clamp, ease, lerp, portion, seeded, smooth } from './kit/maths.ts'
-import { BUCKET, dot, drawBamboo, drawBanana, drawFront, drawHills, drawHouse, drawYard, EAVE, EDGE, HEARTH, KITCHEN, puddles, RIDGE, templeAt, WINDOW, type Ink } from './house.ts'
-import { COT, CRICKET, DOG, drawCooker, drawCricket, drawDog, drawFire, drawFrog, drawLamps, drawRadio, drawSleeper, FROGS, RADIO, SPOUT } from './life.ts'
+import { BUCKET, dot, drawBamboo, drawBanana, drawFront, drawHills, drawMarigolds, drawTree, drawHouse, drawYard, EAVE, EDGE, HEARTH, KITCHEN, puddles, RIDGE, templeAt, WINDOW, type Ink } from './house.ts'
+import { COT, CRICKET, DOG, drawCricket, drawDog, drawFire, drawFrog, drawLamps, drawOwl, drawPot, drawRadio, drawSleeper, FROGS, OWL, RADIO, SPOUT } from './life.ts'
 import { FROG_LOOP, frogCalls, parts, silence, SNORE, type Mix, type Part } from './parts.ts'
-import { clock, happenings, radioPulse, WOOF } from './sound.ts'
+import { clock, happenings, radioPulse } from './sound.ts'
 
 export interface Scene {
   set: (mix: Mix) => void
@@ -27,7 +27,7 @@ interface Mark {
 }
 
 /** What can be tapped, smallest first: [part, x, y, how far away still counts]. */
-type Spot = [Part, number, number, number]
+type Spot = [Part | 'hello', number, number, number]
 
 export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: () => number, tap: (part: Part) => void): Scene {
   const c = canvas.getContext('2d')!
@@ -37,6 +37,8 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
   let [u, ox, oy] = [1, 1, 1]
   let [wide, high, deep] = [1, 1, 1]
   let temple: readonly [number, number] = [0, 0]
+  /** When someone last said hello to the dog. */
+  let petted = -9
   let mix: Mix = { ...silence }
   /** What's on screen follows the mix smoothly. */
   const seen: Mix = { ...silence }
@@ -98,10 +100,14 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
       drawHouse(ink)
     })
     plants = []
-    plant(-46, -10, [-17, -38, 34, 39], 0.8, false, (ink) => drawBamboo(ink, 0, 0, 0.92, 0))
-    plant(-88, -9, [-19, -42, 38, 43], 0.8, false, (ink) => drawBamboo(ink, 0, 0, 1.05, 0))
-    plant(33, -11, [-18, -36, 36, 37], 1, false, (ink) => drawBanana(ink, 0, 0, 1.35, 0.2, true))
-    for (const [x, y, size] of [[47, -8, 1.5], [57.5, -8.6, 1.2], [79, -9, 1.4], [97, -8, 1.15]]) plant(x, y, [-13 * size, -26 * size, 26 * size, 27 * size], 1.15, true, (ink) => drawBanana(ink, 0, 0, size, 0))
+    plant(-58, -10, [-21, -45, 42, 46], 0.8, false, (ink) => drawBamboo(ink, 42))
+    plant(-45, -9, [-16, -37, 32, 38], 0.45, false, (ink) => drawTree(ink, 3, 33, 27))
+    plant(-88, -9, [-20, -42, 40, 43], 0.45, false, (ink) => drawTree(ink, 8, 38, 34))
+    plant(-108, -9, [-21, -45, 42, 46], 0.8, false, (ink) => drawBamboo(ink, 40))
+    plant(68, -11, [-19, -40, 38, 41], 0.45, false, (ink) => drawTree(ink, 5, 36, 30))
+    plant(108, -10, [-21, -45, 42, 46], 0.8, false, (ink) => drawBamboo(ink, 41))
+    for (const [seed, x, y, tall] of [[1, 47, -8.4, 27], [4, 58, -7.4, 22], [6, 84, -8, 25], [9, 97, -7, 20]]) plant(x, y, [-tall * 0.82, -tall * 1.06, tall * 1.64, tall * 1.1], 0.7, true, (ink) => drawBanana(ink, seed, tall))
+    for (const [seed, x, y, w] of [[1, -34.5, -5.6, 7], [2, 32.6, -5, 6], [3, -44, -4, 9], [4, 60, -3.4, 10], [5, -70, -4.4, 11], [6, 76, -4, 9]]) plant(x, y, [-w * 0.7, -6.5, w * 1.4, 7.4], 0.25, true, (ink) => drawMarigolds(ink, seed, w))
   }
   const watcher = new ResizeObserver(arrange)
   watcher.observe(hole)
@@ -123,7 +129,7 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
       for (let x = 0; x < 128; x++) {
         const thick = lumps.reduce((sum, [cx, cy, r, a]) => sum + a * Math.exp(-((x - cx) ** 2 + ((y - cy) * 1.25) ** 2) / (2 * r * r)), 0)
         const edge = smooth(clamp(Math.min(x, 127 - x, y * 1.4, (63 - y) * 1.4) / 16))
-        image.data.set([70, 90, 102, 255 * (1 - Math.exp(-thick)) * 0.85 * edge], (y * 128 + x) * 4)
+        image.data.set([52, 68, 88, 255 * (1 - Math.exp(-thick)) * 0.85 * edge], (y * 128 + x) * 4)
       }
     ink.putImageData(image, 0, 0)
   }
@@ -198,7 +204,7 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
     while (drops.length < count) drops.push({ x: between(Math.random, -wide - 14, wide + 14), y: between(Math.random, -high, 0), near: Math.random() < 0.42, speed: between(Math.random, 0.85, 1.15) })
     drops.length = Math.min(drops.length, count)
     for (const near of [false, true]) {
-      c.strokeStyle = near ? 'rgb(228 239 241 / 0.46)' : 'rgb(212 228 232 / 0.3)'
+      c.strokeStyle = near ? 'rgb(226 236 244 / 0.4)' : 'rgb(206 220 234 / 0.26)'
       c.lineWidth = near ? 0.2 : 0.13
       c.beginPath()
       for (const drop of drops) {
@@ -322,22 +328,23 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
   const spots = (): Spot[] => [
     ...FROGS.map(([x, y, size]): Spot => ['frogs', x, y - 1.2, 2.6 * size]),
     ['crickets', ...CRICKET, 3.2],
-    ['cooker', HEARTH[0], HEARTH[1] - 5.6, 3.6],
+    ['pot', HEARTH[0], HEARTH[1] - 5.6, 3.6],
     ['fire', HEARTH[0], HEARTH[1] - 0.6, 4.2],
     ['radio', RADIO[0], RADIO[1] - 5.4, 3.6],
-    ['dog', DOG[0] + 0.6, DOG[1] - 1.6, 4.6],
+    ['hello', DOG[0] + 0.6, DOG[1] - 1.6, 4.6],
+    ['owl', OWL[0], OWL[1] - 2.4, 3.4],
     ['snore', COT[0], COT[1] - 4.8, 6.4],
     ['snore', COT[0] - 5, COT[1] - 5, 4.4],
     ['bell', temple[0], temple[1] - 6, 6.6],
     ['gutter', BUCKET[0], BUCKET[1] - 3, 4.6],
     ['gutter', EDGE + 2.4, EAVE + 8, 3.6],
   ]
-  function find(event: MouseEvent): [Part, number, number] | null {
+  function find(event: MouseEvent): [Part | 'hello', number, number] | null {
     const rect = canvas.getBoundingClientRect()
     const [x, y] = [(event.clientX - rect.left - ox) / u, (event.clientY - rect.top - oy) / u]
     // Fingers need at least this much room.
     const least = 20 / u
-    let best: [Part, number, number] | null = null
+    let best: [Part | 'hello', number, number] | null = null
     let closest = 1
     for (const [part, sx, sy, reach] of spots()) {
       const far = Math.hypot(x - sx, y - sy) / Math.max(reach, least)
@@ -357,7 +364,8 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
     const found = find(event)
     if (!found) return
     mark(taps, found[1], found[2], 0.5, 5)
-    tap(found[0])
+    if (found[0] === 'hello') petted = performance.now() / 1000
+    else tap(found[0])
   }
   // Left alone for a while, the picture runs at half speed to go easy on the battery.
   let touched = performance.now()
@@ -369,8 +377,8 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
   let odd = false
   let owed = 0
   let breathed = 0
-  let barked = 0
-  let pushed = 0
+  let looking = 0
+  let awake = 0
   let sway = 0
   const stop = eachFrame((passed, time) => {
     owed += passed
@@ -382,7 +390,7 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
     for (const part of parts) seen[part] = ease(seen[part], mix[part], 3.2, dt)
     // Crickets come out when it gets dark, so here it gets dark when the crickets come out.
     out = ease(out, night, 1.4, dt)
-    dark = ease(dark, Math.max(night, portion(mix.crickets, 0, 0.9) * 0.72), 1.1, dt)
+    dark = ease(dark, Math.max(night, portion(mix.crickets, 0, 0.6) * 0.72), 1.1, dt)
     const now = clock()
     const last = (part: Part) => {
       let found = null
@@ -437,13 +445,13 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
 
     // The temple bell, as rings of sound.
     const rung = last('bell')
-    for (const wait of [0, 1.7]) {
+    for (const wait of [0, 3.2]) {
       const t = rung ? now - rung.at - wait : 9
-      if (t < 0 || t > 3.4 || !mix.bell) continue
+      if (t < 0 || t > 5 || !mix.bell) continue
       for (let k = 0; k < 3; k++) {
-        const r = (t - k * 0.3) * 6
+        const r = (t - k * 0.55) * 4
         if (r <= 0) continue
-        c.strokeStyle = `rgb(255 226 160 / ${0.5 * (1 - t / 3.4) * (1 - k * 0.25)})`
+        c.strokeStyle = `rgb(255 226 160 / ${0.42 * (1 - t / 5) * (1 - k * 0.25)})`
         c.lineWidth = 0.32
         c.beginPath()
         c.arc(temple[0], temple[1] - 3, 1.5 + r, 0, 7)
@@ -465,13 +473,10 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
     yard()
 
     // Under the roof
-    const whistle = last('cooker')
-    const w = whistle && mix.cooker ? now - whistle.at : 9
-    const steam = w < 0.7 ? (w / 0.7) ** 2 * 0.4 : w < 2.7 ? 1 : w < 3.4 ? 1 - (w - 2.7) / 0.7 : 0
-    const burning = Math.max(seen.fire, seen.cooker * 0.6)
+    const burning = Math.max(seen.fire, seen.pot * 0.6)
     drawFire(c, burning > 0.03 ? 0.35 + burning * 0.75 : 0, still ? 0 : time)
-    drawCooker(c, steam, still ? 0 : time)
-    if (!still && steam > 0.1 && chance(46 * steam, dt)) mark(smoke, SPOUT[0] + between(Math.random, -0.2, 0.2), SPOUT[1] - 0.6, 0.9, 1.1)
+    drawPot(c, still ? 0 : seen.pot, time)
+    if (!still && seen.pot > 0.05 && chance(1 + seen.pot * 4, dt)) mark(smoke, SPOUT[0] + between(Math.random, -1.6, 1.6), SPOUT[1], 2.2, 1.5)
     if (!still && seen.fire > 0.05 && chance(1.5 + seen.fire * 2, dt)) mark(smoke, between(Math.random, 13, 23), RIDGE + 0.4, 4.4, 2.6)
 
     const cycle = (now % SNORE) / SNORE
@@ -482,14 +487,18 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
 
     const pulse = seen.radio > 0.03 ? radioPulse(now) : 0
     drawRadio(c, seen.radio > 0.03 ? 1 : 0, still ? 0 : pulse)
-    if (pulse > 0.86 && pushed <= 0.86 && !still && Math.random() < 0.75) mark(notes, RADIO[0] + between(Math.random, -1, 1.4), RADIO[1] - 8, 2.4, between(Math.random, 0.85, 1.15))
-    pushed = pulse
+    if (seen.radio > 0.05 && !still && chance(0.42, dt)) mark(notes, RADIO[0] + between(Math.random, -1, 1.4), RADIO[1] - 8, 4.6, between(Math.random, 0.8, 1.1))
 
-    const woof = last('dog')
-    const w2 = woof && mix.dog ? now - woof.at : 99
-    const barking = woof && w2 < woof.size * WOOF ? Math.sin(Math.min(1, (w2 % WOOF) / 0.24) * Math.PI) : 0
-    barked = ease(barked, w2 < (woof?.size ?? 0) * WOOF + 1.8 ? 1 : 0, 9, dt)
-    drawDog(c, barking, barked, still ? 0 : time)
+    // The owl looks about, and blinks.
+    const hooted = last('owl')
+    const h = hooted && mix.owl ? now - hooted.at : 9
+    const hoot = h < 0.36 ? Math.sin((h / 0.36) * Math.PI) * 0.6 : h > 0.6 && h < 1.8 ? Math.sin(((h - 0.6) / 1.2) * Math.PI) : 0
+    looking = ease(looking, still ? 0 : [0, 1, 0.4, -1, 0, -0.5][Math.floor(time / 3.7) % 6] * (h < 2 ? 0.2 : 1), 7, dt)
+    drawOwl(c, hoot, looking, hoot > 0.3 || seen.owl < 0.03 || (!still && time % 4.3 < 0.14) ? 1 : 0)
+
+    const greeted = performance.now() / 1000 - petted
+    awake = ease(awake, greeted < 2.6 ? 1 : 0, 6, dt)
+    drawDog(c, still ? 0 : Math.sin(time * 1.6), awake, still ? 0 : time)
 
     floating(smoke, dt, (one, t) => {
       one.y -= dt * (one.life < 1 ? 11 * (1 - t) : 1.7)
@@ -514,9 +523,9 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
     drawRain(dt, slant)
 
     floating(notes, dt, ({ x, y, size }, t) => {
-      c.globalAlpha = Math.sin(t * Math.PI) * 0.95
+      c.globalAlpha = Math.sin(t * Math.PI) * 0.8
       c.save()
-      c.translate(x + Math.sin(t * 7 + x) * 0.8, y - t * 7)
+      c.translate(x + Math.sin(t * 5 + x) * 0.8, y - t * 7)
       c.rotate(Math.sin(t * 5) * 0.2)
       c.scale(size, size)
       dot(c, 0, 0, 0.72, 0.52, '#fff3cf', -0.35)
@@ -549,7 +558,7 @@ export function createScene(canvas: HTMLCanvasElement, hole: HTMLElement, bar: (
       c.globalCompositeOperation = 'source-over'
     }
     // Heavy rain takes some of the light, and night takes most of it. Lit rooms keep theirs.
-    const gloom = 1 - (1 - dark) * (1 - 0.24 * portion(seen.rain, 0.5, 1))
+    const gloom = 1 - 0.86 * (1 - dark) * (1 - 0.24 * portion(seen.rain, 0.5, 1))
     c.globalCompositeOperation = 'multiply'
     for (const [much, rooms] of [[gloom, false], [out, true]] as const) {
       if (much < 0.01) continue

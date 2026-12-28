@@ -163,8 +163,14 @@ export function pad(desk: Desk, freqs: number[], note: Omit<Note, 'freq'> & { le
   place(desk, env, rest)
 }
 
-/** The small click behind buttons. */
+/** A round note with a soft start, like a felt mallet on wood in a big quiet room. */
+export function mellow(desk: Desk, { freq, gain = 0.12, ...rest }: Note, ring = 1.6) {
+  tone(desk, { ...rest, freq, gain, attack: 0.03, decay: ring })
+  tone(desk, { ...rest, freq: freq * 2.003, gain: gain * 0.1, attack: 0.024, decay: ring * 0.4 })
+}
+
+/** The small sound behind buttons: a fingertip on wood. */
 export function tick(desk: Desk, bright = 1) {
-  tone(desk, { freq: 900 * bright, to: 520 * bright, gain: 0.05, attack: 0.001, decay: 0.05 })
-  hiss(desk, { freq: 3200 * bright, gain: 0.03, decay: 0.012 })
+  tone(desk, { freq: 440 * bright, to: 310 * bright, gain: 0.07, attack: 0.004, decay: 0.07 })
+  hiss(desk, { colour: 'pink', filter: 'lowpass', freq: 1100 * bright, gain: 0.05, attack: 0.002, decay: 0.03 })
 }

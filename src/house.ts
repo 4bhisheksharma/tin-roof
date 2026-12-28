@@ -1,4 +1,5 @@
-import { between, lerp, pick, seeded, type Random } from './kit/maths.ts'
+import { between, lerp, pick, seeded, smooth, type Random } from './kit/maths.ts'
+import { banana, bush, conifer, tree } from './kit/plants.ts'
 
 /**
  * A house in the hills, in units of about a hand's width. The origin is in the yard in front of
@@ -60,29 +61,78 @@ export function glow(c: Ink, x: number, y: number, r: number, colour: string, st
   c.fillRect(x - r, y - r, r * 2, r * 2)
 }
 
-function ridge(c: Ink, colour: string, wide: number, base: number, size: number, rough: number, seed: string, deep: number, mist?: string) {
+/** A line that wanders like a skyline, from about -1 to 1. */
+function skyline(seed: string, sharp: number) {
   const random = seeded(seed)
-  const waves = Array.from({ length: 5 }, (_, i) => [rough * (i + 1) ** 1.25 * between(random, 0.8, 1.2), random() * 7, 1 / (i + 1) ** 1.1])
-  const top = (x: number) => base - size * waves.reduce((sum, [f, p, a]) => sum + Math.sin(x * f + p) * a, 0) * 0.42
-  c.fillStyle = mist ? shade(c, [0, base - size], [0, base + deep * 0.72], [0, colour], [1, mist]) : colour
+  const heights = Array.from({ length: 256 }, () => random() * 2 - 1)
+  const at = (x: number) => {
+    const i = Math.floor(x)
+    return lerp(heights[i & 255], heights[(i + 1) & 255], smooth(x - i))
+  }
+  return (x: number) => {
+    let [sum, share, size] = [0, 0.6, 1]
+    for (let i = 0; i < 6; i++) {
+      const n = at(x * size + i * 37.3)
+      sum += lerp(n, 1 - 2 * Math.abs(n), sharp) * share
+      share *= 0.46
+      size *= 2.1
+    }
+    return sum
+  }
+}
+
+interface Range {
+  seed: string
+  /** Where it stands, how tall it is, and how wide its humps are. */
+  base: number
+  size: number
+  wave: number
+  colour: string
+  mist: string
+  sharp?: number
+  /** Height of the trees along the top, if it has any. */
+  trees?: number
+}
+/** A range of hills, going pale towards the foot where the mist lies. Returns its skyline. */
+function range(c: Ink, wide: number, { seed, base, size, wave, colour, mist, sharp = 0.3, trees = 0 }: Range) {
+  const rise = skyline(seed, sharp)
+  const random = seeded(`${seed} trees`)
+  const top = (x: number) => base - size * rise(x / wave + 60)
+  c.fillStyle = shade(c, [0, base - size], [0, base + size * 1.5], [0, colour], [1, mist])
   c.beginPath()
-  c.moveTo(-wide - 4, base + deep)
-  for (let x = -wide - 4; x <= wide + 4; x += 1.5) c.lineTo(x, top(x))
-  c.lineTo(wide + 4, base + deep)
+  c.moveTo(-wide - 4, base + 60)
+  for (let x = -wide - 4; x <= wide + 4; x += trees ? trees * 0.32 : 0.6) c.lineTo(x, top(x) - (trees ? trees * random() ** 1.5 : 0))
+  c.lineTo(wide + 4, base + 60)
   c.fill()
   return top
 }
 
-/** Rice terraces: each step is a ledge of green over a strip of water with the sky in it. */
+/** Rice terraces: narrow fields that follow the hill, some green, some flooded and full of sky. */
 function terraces(c: Ink, wide: number, top: (x: number) => number) {
-  for (let row = 0; row < 7; row++) {
-    const drop = 2.8 + row * 2.3 + row * row * 0.12
-    for (const [width, colour, down] of [[0.85, 'rgb(196 214 199 / 0.34)', 0], [0.5, 'rgb(28 66 48 / 0.42)', 0.72]] as const) {
-      c.strokeStyle = colour
-      c.lineWidth = width
-      c.beginPath()
-      for (let x = -wide - 4; x <= wide + 4; x += 2) c.lineTo(x, top(x) * (1 - row * 0.035) - 43 * row * 0.035 + drop + down + Math.sin(x * 0.19 + row * 1.9) * 0.55)
-      c.stroke()
+  const random = seeded('fields')
+  const greens = ['#4d7b66', '#578768', '#446f60', '#5f8f6b', '#3f6a5d']
+  const waters = ['#9fb0ad', '#b9b7a4', '#8ba3a6']
+  const edges = Array.from({ length: 11 }, (_, row) => {
+    const wobble = skyline(`edge ${row}`, 0)
+    return (x: number) => lerp(top(x), -43, row * 0.045) + 2.4 + row * 1.5 + row * row * 0.13 + wobble(x / 15 + 60) * (0.5 + row * 0.07)
+  })
+  for (let row = 0; row < edges.length - 1; row++) {
+    const [above, below] = [edges[row], edges[row + 1]]
+    for (let x = -wide - 6; x < wide + 6; ) {
+      const long = between(random, 4, 13)
+      const strip = (from: (x: number) => number, to: (x: number) => number) => {
+        c.beginPath()
+        for (let k = 0; k <= 8; k++) c.lineTo(x + (long * k) / 8 + (k === 8 ? 0.1 : 0), from(x + (long * k) / 8))
+        for (let k = 8; k >= 0; k--) c.lineTo(x + (long * k) / 8 + (k === 8 ? 0.1 : 0), to(x + (long * k) / 8))
+        c.fill()
+      }
+      const flooded = random() < 0.26
+      c.fillStyle = pick(random, flooded ? waters : greens)
+      strip(above, below)
+      // The bank that holds the water in.
+      c.fillStyle = flooded ? '#3a6156' : 'rgb(24 56 52 / 0.55)'
+      strip((at) => lerp(above(at), below(at), 0.74), below)
+      x += long
     }
   }
 }
@@ -104,42 +154,60 @@ function temple(c: Ink) {
   box(c, -0.6, -2.9, 1.2, 1.9, '#ffce7d')
 }
 
-function conifer(c: Ink, x: number, y: number, size: number, colour: string) {
-  for (let i = 0; i < 4; i++) {
-    const w = size * (0.17 + i * 0.075)
-    const top = y - size + i * size * 0.2
-    shape(c, colour, [[x, top], [x + w, top + size * 0.36], [x + w * 0.4, top + size * 0.32], [x, top + size * 0.38], [x - w * 0.4, top + size * 0.32], [x - w, top + size * 0.36]])
-  }
+/** Trees are drawn ten times as large and scaled down, because their leaves are measured in pixels. */
+function small(c: Ink, x: number, y: number, draw: () => void) {
+  c.save()
+  c.translate(x, y)
+  c.scale(0.1, 0.1)
+  draw()
+  c.restore()
 }
 
-/** Sky, hills and mist. `clear` is how far up the picture goes before the toolbar. */
+const PINE = ['#1c3a40', '#2a4f4d', '#48705f'] as const
+export const LEAVES = ['#1b3d3c', '#2c5a4a', '#5c8a5c'] as const
+const DEEP = ['#17333a', '#234a48', '#3a6654'] as const
+
+/** Sky, hills and mist, at the end of a wet afternoon. `clear` is how far up the picture goes before the toolbar. */
 export function drawHills(c: Ink, wide: number, high: number, clear: number) {
-  c.fillStyle = shade(c, [0, -high], [0, -34], [0, '#4c626f'], [0.42, '#7b9095'], [0.78, '#b9c0b1'], [1, '#e2d6b6'])
+  c.fillStyle = shade(c, [0, -Math.max(high, 84)], [0, -57], [0, '#2b3f5c'], [0.36, '#5b7690'], [0.62, '#a9aca6'], [0.82, '#efc090'], [1, '#ffd9a0'])
   c.fillRect(-wide - 1, -high - 1, wide * 2 + 2, high + 40)
-  ridge(c, '#8fa3a5', wide, -57, 9, 0.034, 'far', 40, '#c9cebd')
-  ridge(c, '#6f8e8a', wide, -51, 8, 0.045, 'middle', 34, '#b4c3b4')
-  const near = ridge(c, '#4f7a67', wide, -44, 9, 0.036, 'near 3', 44, '#7d9c86')
+  range(c, wide, { seed: 'far', base: -56, size: 8, wave: 26, colour: '#8c96a6', mist: '#e6c9a4', sharp: 0.85 })
+  range(c, wide, { seed: 'middle', base: -50.5, size: 6, wave: 30, colour: '#5f7f90', mist: '#b9b9a8', sharp: 0.4, trees: 0.35 })
+  const near = range(c, wide, { seed: 'near 5', base: -46, size: 8, wave: 38, colour: '#416a68', mist: '#7d9a8c', sharp: 0.1, trees: 1 })
   terraces(c, wide, near)
+  const random = seeded('pines')
+  // A few farmhouses, with somebody home.
+  for (let x = -wide; x < wide; x += between(random, 15, 34)) {
+    if (Math.abs(x) < 30) continue
+    const y = near(x) + between(random, 5, 11)
+    box(c, x - 1.1, y - 1.3, 2.2, 1.4, '#a8856a')
+    shape(c, '#3b444f', [[x - 1.5, y - 1.2], [x - 0.8, y - 2.1], [x + 0.8, y - 2.1], [x + 1.5, y - 1.2]])
+    box(c, x - 0.25, y - 0.9, 0.5, 0.55, '#ffd58a')
+  }
   // The temple has a hill to itself.
   const [tx, ty] = templeAt(wide, clear)
   const foot = -26 - ty
   c.save()
   c.translate(tx, ty)
-  c.fillStyle = shade(c, [0, 0], [0, foot], [0, '#3e6755'], [1, '#5f8570'])
+  c.fillStyle = shade(c, [0, 0], [0, foot], [0, '#2f5753'], [1, '#4f7a6a'])
   c.beginPath()
   c.moveTo(-27, foot)
   c.bezierCurveTo(-17, foot * 0.55, -11, 0.8, -3.5, 0.8)
   c.lineTo(3.5, 0.8)
   c.bezierCurveTo(11, 0.9, 17, foot * 0.5, 30, foot)
   c.fill()
-  const random = seeded('pines')
-  for (const [t, size] of [[-0.42, 7], [-0.56, 6.2], [0.4, 6.4], [0.53, 7.2], [-0.72, 6.6], [0.7, 5.6]]) {
-    const down = Math.abs(t) ** 1.9
-    conifer(c, t * 23, down * foot + 1.4, size * between(random, 0.9, 1.1), '#2f5747')
+  for (const [t, size] of [[-0.86, 7.4], [0.84, 7], [-0.72, 6.6], [0.7, 7.6], [-0.56, 8], [0.53, 7.2], [-0.42, 7], [0.4, 6.4], [-0.29, 5.6], [0.28, 5.2]]) {
+    small(c, t * 23, Math.abs(t) ** 1.9 * foot + 1.4, () => conifer(c, random, { tall: size * between(random, 10, 13), wide: size * 4.6, tones: PINE, tiers: 9 }))
   }
   temple(c)
   c.restore()
-  ridge(c, '#3f6b55', wide, -33, 4, 0.06, 'close', 40)
+  // The wood behind the house.
+  range(c, wide, { seed: 'close', base: -33, size: 3, wave: 24, colour: '#2f5a55', mist: '#2a5049', trees: 1.5 })
+  for (let x = -wide - 4; x < wide + 6; x += between(random, 5, 9)) {
+    if (Math.abs(x) < 27) continue
+    const tall = between(random, 90, 150)
+    small(c, x, -17 + random() * 3, () => tree(c, random, { tall, wide: tall * between(random, 0.7, 0.95), tones: random() < 0.6 ? DEEP : LEAVES, stem: 0.12, leaf: 5 }))
+  }
 }
 
 /** Corrugated tin, sheet by sheet, as old as the day each was nailed on. */
@@ -358,14 +426,14 @@ function tuft(c: Ink, x: number, y: number, size: number, random: Random, colour
 /** Puddles, as x, y, half width and half height. */
 export const puddles = [[-20, -3.4, 11, 1.9], [14, -2, 13, 2.1], [1, -6.4, 6, 0.9], [-46, -5, 10, 1.5], [52, -4.4, 11, 1.6]] as const
 export const BUCKET = [EDGE + 2.6, -8.2] as const
-const GROUND = '#16312a'
+const GROUND = '#14242d'
 
 /** The yard, down to the bottom of the page, where it's dark enough to put controls on. */
 export function drawYard(c: Ink, wide: number, deep: number) {
   const random = seeded('yard')
-  box(c, -wide - 1, -11.4, wide * 2 + 2, deep + 12.4, shade(c, [0, -11.4], [0, 1.4], [0, '#4f7450'], [0.28, '#3b5f45'], [0.72, '#24483a'], [1, GROUND]))
+  box(c, -wide - 1, -11.4, wide * 2 + 2, deep + 12.4, shade(c, [0, -11.4], [0, 1.4], [0, '#41685a'], [0.28, '#30544d'], [0.72, '#1f3b3f'], [1, GROUND]))
   // Bare earth in front of the step, worn by feet.
-  c.fillStyle = shade(c, [0, -9], [0, 0], [0, '#7d4e38'], [0.6, '#573c30'], [1, 'rgb(40 52 42 / 0)'])
+  c.fillStyle = shade(c, [0, -9], [0, 0], [0, '#7a4c3a'], [0.6, '#4f3a35'], [1, 'rgb(34 46 48 / 0)'])
   c.beginPath()
   c.moveTo(-36, -8.6)
   c.lineTo(36, -8.6)
@@ -374,7 +442,7 @@ export function drawYard(c: Ink, wide: number, deep: number) {
   c.bezierCurveTo(-44, -5, -40, -7.6, -36, -8.6)
   c.fill()
   for (const [x, y, rx, ry] of puddles) {
-    for (const [grow, down, colour] of [[1.05, 0.14, 'rgb(24 20 16 / 0.34)'], [1, 0, shade(c, [0, y - ry], [0, y + ry], [0, '#9cafa8'], [0.55, '#728d8a'], [1, '#4d6c69'])]] as const) {
+    for (const [grow, down, colour] of [[1.05, 0.14, 'rgb(24 20 16 / 0.34)'], [1, 0, shade(c, [0, y - ry], [0, y + ry], [0, '#b3aea0'], [0.5, '#7c939c'], [1, '#48626f'])]] as const) {
       c.fillStyle = colour
       c.beginPath()
       c.ellipse(x, y + down, rx * 0.8 * grow, ry * grow, 0, 0, 7)
@@ -390,7 +458,7 @@ export function drawYard(c: Ink, wide: number, deep: number) {
     dot(c, x, y, w, 0.8, '#8b8d82')
     dot(c, x - 0.3, y - 0.18, w * 0.78, 0.42, '#a5a798')
   }
-  const greens = ['#4f7f4a', '#3f6e42', '#5d8f52', '#356040'] as const
+  const greens = ['#3f6f55', '#33604d', '#558260', '#2a5047'] as const
   for (let i = 0; i < wide * 0.9; i++) {
     const x = between(random, -wide, wide)
     if (Math.abs(x) < 36.5) continue
@@ -421,68 +489,39 @@ export function drawFront(c: Ink) {
   for (let i = 0; i < 26; i++) dot(c, tx + between(random, -1.7, 1.7) * (0.6 + 0.4 * random()), ty - 5.9 - random() ** 0.8 * 3.4, 0.62, 0.42, pick(random, ['#4c8a45', '#3b7440', '#67a356', '#7a5a78']), random() * 3)
 }
 
-/** A banana plant. `sway` runs from about -1 to 1. */
-export function drawBanana(c: Ink, x: number, y: number, size: number, sway: number, dark = false) {
-  c.save()
-  c.translate(x, y)
-  c.scale(size, size)
-  const [stalk, leaf, light] = dark ? ['#3f5b3f', '#2f5f42', '#417a50'] : ['#7c8f55', '#3f8248', '#62a65a']
-  c.fillStyle = stalk
-  c.beginPath()
-  c.moveTo(-0.9, 0)
-  c.quadraticCurveTo(-0.5, -7, sway * 0.8 - 0.35, -13)
-  c.lineTo(sway * 0.8 + 0.4, -13)
-  c.quadraticCurveTo(0.6, -7, 1, 0)
-  c.fill()
-  c.translate(sway * 0.8, -13)
-  for (const [turn, length, i] of [[-1.35, 9, 0], [1.42, 9.4, 1], [-0.78, 11, 2], [0.86, 11.4, 3], [-0.16, 12, 4], [0.32, 10.4, 5]]) {
-    c.save()
-    c.rotate(turn + sway * (0.13 + i * 0.012))
-    // Each leaf arches over under its own weight, and the rain has split its edges.
-    const bend = Math.sign(turn || 1) * (3 + Math.abs(turn) * 1.3) + sway * 1.1
-    c.fillStyle = leaf
-    c.beginPath()
-    c.moveTo(0, 0)
-    c.bezierCurveTo(-2.3, -length * 0.4, bend * 0.4 - 2.1, -length * 0.8, bend, -length)
-    c.bezierCurveTo(bend * 0.5 + 2, -length * 0.72, 2.3, -length * 0.34, 0, 0)
-    c.fill()
-    c.fillStyle = light
-    c.beginPath()
-    c.moveTo(0, 0)
-    c.bezierCurveTo(-2.3, -length * 0.4, bend * 0.4 - 2.1, -length * 0.8, bend, -length)
-    c.bezierCurveTo(bend * 0.34, -length * 0.74, 0.1, -length * 0.4, 0, 0)
-    c.fill()
-    c.strokeStyle = dark ? 'rgb(190 215 180 / 0.24)' : 'rgb(225 240 190 / 0.6)'
-    c.lineWidth = 0.18
-    c.beginPath()
-    c.moveTo(0, 0)
-    c.bezierCurveTo(0, -length * 0.4, bend * 0.4, -length * 0.78, bend, -length)
-    c.stroke()
-    c.restore()
-  }
-  c.restore()
-}
+/** Plants beside the house, each growing up from (0, 0). */
+export const drawBanana = (c: Ink, seed: number, tall: number) => small(c, 0, 0, () => banana(c, seeded(`banana ${seed}`), { tall: tall * 10, tones: ['#245046', '#3a7354', '#74a468'] }))
 
-/** A clump of bamboo, bowing over. */
-export function drawBamboo(c: Ink, x: number, y: number, size: number, sway: number) {
+export const drawTree = (c: Ink, seed: number, tall: number, wide: number) => small(c, 0, 0, () => tree(c, seeded(`tree ${seed}`), { tall: tall * 10, wide: wide * 10, tones: LEAVES, stem: 0.3, leaf: 5.4 }))
+
+/** Marigolds, planted along the step for the festival. */
+export const drawMarigolds = (c: Ink, seed: number, wide: number) =>
+  small(c, 0, 0, () => {
+    const random = seeded(`marigolds ${seed}`)
+    bush(c, random, { tall: 38, wide: wide * 10, tones: ['#214a3f', '#336650', '#5a8b57'], leaf: 3 })
+    for (let i = 0; i < wide * 2.6; i++) {
+      const [x, y, r] = [between(random, -0.42, 0.42) * wide * 10, -between(random, 10, 42), between(random, 3.2, 4.6)]
+      for (const [size, colour] of [[1, '#b9540f'], [0.78, '#e88420'], [0.42, '#ffb53c']] as const) dot(c, x - (1 - size) * r * 0.3, y - (1 - size) * r * 0.4, r * size, r * size * 0.82, colour)
+    }
+  })
+
+/** A clump of bamboo, bowing over under the wet. */
+export function drawBamboo(c: Ink, tall: number) {
   const random = seeded('bamboo')
-  for (let i = 0; i < 9; i++) {
-    const [foot, lean, tall] = [x + (i - 4) * 0.8 * size, (i - 4) * 0.17 + between(random, -0.14, 0.14) + sway * 0.12, between(random, 25, 36) * size]
-    const at = (t: number): Point => [foot + lean * tall * 0.75 * t ** 2.4, y - tall * t * (1 - 0.1 * Math.abs(lean) * t * t)]
-    const cane = i % 2 ? '#6b8f52' : '#54794a'
-    line(c, Array.from({ length: 10 }, (_, k) => at(k / 9)), 0.62 * size, cane)
-    for (let k = 1; k < 9; k++) dot(c, ...at(k / 9), 0.42 * size, 0.13 * size, 'rgb(230 240 200 / 0.4)')
-    for (let k = 0; k < 11; k++) {
-      // Leaves grow in fans at the joints, out and then down.
-      const [lx, ly] = at(0.42 + (k / 11) * 0.58)
-      const side = random() < 0.5 + lean * 0.4 ? 1 : -1
-      for (let n = 0; n < 4; n++) {
-        c.save()
-        c.translate(lx, ly)
-        c.rotate(-side * (0.55 + n * 0.32 + between(random, -0.1, 0.1)) + sway * 0.1)
-        const length = between(random, 1.5, 2.3) * size
-        dot(c, 0, length, 0.3 * size, length, pick(random, ['#3f6f44', '#558a50', '#6a9c58', '#35603d']))
-        c.restore()
+  const canes = Array.from({ length: 13 }, (_, i) => ({ foot: (i - 6) * 0.55, lean: (i - 6) * 0.115 + between(random, -0.1, 0.1), tall: tall * between(random, 0.68, 1), back: random() < 0.45 }))
+  for (const { foot, lean, tall, back } of [...canes].sort((a, b) => Number(b.back) - Number(a.back))) {
+    const at = (t: number): Point => [foot + lean * tall * 0.62 * t ** 2.3, -tall * (t - 0.13 * Math.abs(lean) * t ** 4 * 2.2)]
+    for (let k = 0; k < 14; k++) line(c, [at(k / 14), at((k + 0.93) / 14)], 0.62 - k * 0.032, back ? '#3f6650' : k % 2 ? '#7f9a5c' : '#73905a')
+    for (let k = 0; k < 26; k++) {
+      const [x, y] = at(0.3 + (k / 26) * 0.7)
+      const side = random() < 0.5 + lean * 0.5 ? 1 : -1
+      const [reach, drop] = [between(random, 1.2, 3.4) * side, between(random, -0.6, 1.4)]
+      line(c, [[x, y], [x + reach * 0.6, y - 0.3 + drop * 0.4], [x + reach, y + drop]], 0.09, '#4d7352')
+      for (let n = 0; n < 6; n++) {
+        const t = 0.35 + (n / 5) * 0.65
+        const long = between(random, 0.75, 1.35)
+        const turn = Math.PI / 2 - side * between(random, 0.2, 0.95)
+        dot(c, x + reach * t + Math.cos(turn) * long, y + drop * t + Math.sin(turn) * long, long, 0.17, back ? pick(random, ['#1f443f', '#295148']) : pick(random, ['#2f5f4a', '#467a54', '#6a9a5e', '#38694e']), turn)
       }
     }
   }

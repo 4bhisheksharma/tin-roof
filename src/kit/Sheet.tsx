@@ -9,7 +9,12 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      // A long list opens where the visitor is in it.
+      const current = dialog.querySelector('[aria-current="true"]')
+      if (current && current.getBoundingClientRect().bottom > dialog.getBoundingClientRect().bottom - 16) current.scrollIntoView({ block: 'center' })
+    }
     if (!open && dialog.open) dialog.close()
   }, [open])
 

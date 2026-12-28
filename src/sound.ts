@@ -1,19 +1,18 @@
-import { compose, type Tune } from './kit/compose.ts'
-import { bell, degree, flute, madal, minor5, pad, pluck } from './kit/instruments.ts'
-import { between, clamp, lerp, portion, seeded, smooth } from './kit/maths.ts'
-import { everyBeat, loopNoise, place, setUpSound, whenSoundStarts, type Desk } from './kit/sound.ts'
+import { between, clamp, lerp, portion, smooth } from './kit/maths.ts'
+import { glow, soothe, type Player } from './kit/music.ts'
+import { place, setUpSound, whenSoundStarts, type Desk } from './kit/sound.ts'
 import type { Clip, Recipe } from './dsp.ts'
 import Workshop from './dsp.worker.ts?worker'
 import { parts, silence, type Mix, type Part } from './parts.ts'
 
 // This page is only sound, so it plays with the phone on silent and while you're in another tab.
-setUpSound({ background: true, session: 'playback', tail: 3.4, brightness: 0.22 })
+setUpSound({ background: true, session: 'playback', tail: 5, brightness: 0.18 })
 
-/** Something that happens now and then: thunder, a bark, the bell, the cooker's whistle. */
+/** Something that happens now and then: thunder, the owl, the bell. */
 export interface Happening {
   part: Part
   at: number
-  /** For thunder, how long the sound takes to arrive. For barks, how many. */
+  /** For thunder, how long the sound takes to arrive. */
   size: number
 }
 
@@ -76,15 +75,16 @@ interface Loop {
 const looping: Partial<Record<Part, Loop>> = {
   rain: {
     clips: [
-      ['drizzle', (v) => 1.5 * v ** 0.7 * (1 - 0.5 * smooth(portion(v, 0.4, 1)))],
-      ['downpour', (v) => 1.25 * smooth(portion(v, 0.22, 1)) ** 1.3],
+      ['drizzle', (v) => 0.95 * v ** 0.7 * (1 - 0.5 * smooth(portion(v, 0.4, 1)))],
+      ['downpour', (v) => 0.85 * smooth(portion(v, 0.22, 1)) ** 1.3],
     ],
   },
   gutter: { clips: [['gutter', (v) => 0.62 * v ** 1.5]], pan: 0.45 },
   wind: { clips: [['wind', (v) => 0.9 * v ** 1.6]] },
   frogs: { clips: [['frogs', (v) => 0.62 * v ** 1.5]], room: 0.12 },
-  crickets: { clips: [['crickets', (v) => 0.42 * v ** 1.6]] },
+  crickets: { clips: [['crickets', (v) => 0.75 * v ** 1.6]] },
   fire: { clips: [['fire', (v) => 1.25 * v ** 1.4]], pan: 0.22 },
+  pot: { clips: [['pot', (v) => 0.8 * v ** 1.4]], pan: 0.26, room: 0.05 },
   snore: { clips: [['snore', (v) => 0.6 * v ** 1.5]], pan: -0.3, room: 0.06 },
 }
 
@@ -143,9 +143,9 @@ function end(part: Part) {
 }
 
 /** Seconds between happenings, from just audible to full. */
-const every: Partial<Record<Part, [number, number]>> = { thunder: [38, 15], dog: [40, 15], bell: [52, 24], cooker: [25, 11] }
-const next: Partial<Record<Part, number>> = { thunder: 5, dog: 11, bell: 17, cooker: 8 }
-const rare = ['thunder', 'cooker', 'dog', 'bell'] as const
+const every: Partial<Record<Part, [number, number]>> = { thunder: [44, 18], owl: [38, 14], bell: [56, 28] }
+const next: Partial<Record<Part, number>> = { thunder: 5, owl: 11, bell: 17 }
+const rare = ['thunder', 'owl', 'bell'] as const
 export const happenings: Happening[] = []
 
 function shot(name: Recipe, at: number, gain: number, pan: number, room: number, dark = 20000, speed = 1) {
@@ -176,20 +176,17 @@ function happen(part: Part, at: number): Happening {
     const near = Math.random() < 0.25 + v * 0.4
     event.size = near ? between(Math.random, 0.5, 1.6) : between(Math.random, 1.8, 4)
     const which = (near ? 0 : 1) + (Math.random() < 0.5 ? 2 : 0)
-    shot(`thunder${which}` as Recipe, at + event.size, 1.5 * v ** 1.2 * (near ? 1 : 0.8), between(Math.random, -0.4, 0.4), 0.1, near ? 5000 : 900, between(Math.random, 0.86, 1.1))
-  } else if (part === 'dog') {
-    event.size = 2 + Math.floor(Math.random() * 4)
-    for (let i = 0; i < event.size; i++) shot(i % 2 ? 'bark1' : 'bark0', at + i * WOOF, 0.42 * v ** 1.4 * between(Math.random, 0.75, 1), 0.05, 0.22, 2600, between(Math.random, 0.94, 1.05))
-  } else if (part === 'cooker') {
-    shot(Math.random() < 0.5 ? 'whistle0' : 'whistle1', at, 0.5 * v ** 1.4, 0.3, 0.1, 5200, between(Math.random, 0.95, 1.03))
-  } else if (part === 'bell' && desk && live) {
-    for (const [wait, soft] of [[0, 1], [1.7, 0.7]]) bell(desk, { freq: 523, gain: 0.16 * v ** 1.4 * soft, when: at - shift + wait, pan: -0.5, room: 0.5, out: desk.bed }, 6.5, [0.5, 1, 1.004, 1.19, 1.56, 2, 2.66, 3.01, 4.1])
+    shot(`thunder${which}` as Recipe, at + event.size, 1.5 * v ** 1.2 * (near ? 1 : 0.8), between(Math.random, -0.4, 0.4), 0.1, near ? 700 : 420, between(Math.random, 0.86, 1.1))
+  } else if (part === 'owl') {
+    shot(Math.random() < 0.5 ? 'owl0' : 'owl1', at, 0.5 * v ** 1.3, -0.22, 0.6, 1400, between(Math.random, 0.96, 1.04))
+  } else if (desk && live) {
+    // Far enough away that the stroke is lost and only the hum of the bronze arrives.
+    for (const [wait, soft] of [[0, 1], [3.2, 0.7]])
+      for (const [ratio, much] of [[1, 1], [1.004, 0.6], [2.01, 0.3], [2.99, 0.08]]) glow(desk, { freq: 174.6 * ratio, gain: 0.11 * v ** 1.3 * soft * much, when: at - shift + wait, length: 9 / ratio ** 0.5, pan: -0.45, room: 0.7, out: desk.bed }, 0.045)
   }
   return event
 }
 
-/** Seconds from one bark to the next. */
-export const WOOF = 0.42
 /** Timers slow to once a second in a background tab, so everything is planned further ahead than that. */
 const AHEAD = 1.6
 
@@ -209,75 +206,42 @@ function plan() {
   while (happenings.length && happenings[0].at < now - 14) happenings.shift()
 }
 
-/** An old song on a small speaker, drifting in and out of tune with the weather. */
-let radioOff: (() => void) | null = null
-let radioLevel: AudioParam | null = null
-const beats: number[] = []
+/** Slow evening music on a small speaker, coming and going a little with the weather. */
+let radio: { stop: () => void; loud: AudioParam; since: number } | null = null
+const SLOW = 9
 function radioOn(desk: Desk) {
   const { ctx } = desk
-  const [song, high, low, honk, drive, waves, loud] = [ctx.createGain(), ctx.createBiquadFilter(), ctx.createBiquadFilter(), ctx.createBiquadFilter(), ctx.createWaveShaper(), ctx.createGain(), ctx.createGain()]
+  const [high, low, loud] = [ctx.createBiquadFilter(), ctx.createBiquadFilter(), ctx.createGain()]
   high.type = 'highpass'
-  high.frequency.value = 420
+  high.frequency.value = 130
   low.type = 'lowpass'
-  low.frequency.value = 2700
-  honk.type = 'peaking'
-  honk.frequency.value = 1150
-  honk.gain.value = 6
-  drive.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh(((i - 128) / 128) * 2.2))
-  song.connect(high).connect(low).connect(honk).connect(drive).connect(waves).connect(loud)
-  const fade = ctx.createOscillator()
-  const deep = ctx.createGain()
-  fade.frequency.value = 0.11
-  deep.gain.value = 0.16
-  waves.gain.value = 0.8
-  fade.connect(deep).connect(waves.gain)
-  fade.start()
-  const air = loopNoise(desk, 'pink')
-  const hiss = ctx.createGain()
-  hiss.gain.value = 0.045
-  air.connect(hiss).connect(high)
+  low.frequency.value = 1900
   loud.gain.value = 0
-  radioLevel = loud.gain
-  place(desk, loud, { pan: -0.12, room: 0.05, out: desk.bed })
-
-  const root = -5
-  const chords = [0, 0, 3, 2, 0, 4, 3, 0]
-  const beat = 0.31
-  let tune: Tune = []
-  let verse = 0
-  const stop = everyBeat(
-    desk,
-    () => beat,
-    (when, count) => {
-      const step = count % 48
-      const [bar, at] = [Math.floor(step / 6), step % 6]
-      if (!step) tune = compose(seeded(`song ${verse++ % 11}`), 12, 0.55, 0, 8)
-      const out = song
-      if (at === 0) pad(desk, [0, 2, 4].map((n) => degree(root, minor5, chords[bar] + n)), { gain: 0.055, length: beat * 6.4, dark: 1700, when, out })
-      if (at === 0 || at === 3) madal(desk, 'low', { gain: 0.3, when, out })
-      if (at === 2 || at === 5) madal(desk, 'high', { gain: 0.16, when, out })
-      if (at === 4 && bar % 2) madal(desk, 'slap', { gain: 0.12, when, out })
-      if (at % 2 === 0) pluck(desk, { freq: degree(root, minor5, chords[bar] + at), gain: 0.12, when, out }, 0.994, 0.5)
-      const note = tune[step]
-      if (note !== null && note !== undefined) flute(desk, { freq: degree(root + 12, minor5, note), gain: 0.2, when, out }, beat * 1.7)
-      if (at === 0 || at === 3) beats.push(when + shift)
-      if (beats.length > 24) beats.shift()
+  high.connect(low).connect(loud)
+  place(desk, loud, { pan: -0.1, room: 0.5, out: desk.bed })
+  const player: Player = soothe({ ...desk, bed: high, room: high }, {
+    root: -12,
+    chords: [[0, 7, 14, 16], [-3, 4, 12, 19], [-7, 5, 12, 16], [-5, 2, 11, 14]],
+    slow: SLOW,
+    gain: 0.05,
+    hum: 0.04,
+    air: 0.012,
+    open: 0.62,
+    flute: { gain: 0.05, rest: [7, 15], beat: 1.05 },
+    glow: { gain: 0.012, rest: [5, 10] },
+  })
+  radio = {
+    loud: loud.gain,
+    since: clock(),
+    stop() {
+      player.stop()
+      setTimeout(() => loud.disconnect(), 2500)
+      radio = null
     },
-    AHEAD,
-  )
-  radioOff = () => {
-    stop()
-    fade.stop()
-    air.stop()
-    loud.disconnect()
-    radioOff = radioLevel = null
   }
 }
-/** From 1 on the beat down to 0. */
-export function radioPulse(now: number) {
-  const beat = live ? Math.max(-9, ...beats.filter((at) => at <= now)) : now - (now % 0.93)
-  return Math.exp(-(now - beat) * 7)
-}
+/** Swells and fades with the chords, from 0 to 1. */
+export const radioPulse = (now: number) => 0.5 - 0.5 * Math.cos(((now - (radio?.since ?? 0)) / SLOW) * Math.PI * 4)
 
 const stopping: Partial<Record<Part, ReturnType<typeof setTimeout>>> = {}
 export function setMix(wantedMix: Mix) {
@@ -295,14 +259,14 @@ function apply(part: Part) {
   if (!desk) return
   const now = desk.ctx.currentTime
   if (part === 'radio') {
-    if (mix.radio && !radioOff) radioOn(desk)
-    radioLevel?.setTargetAtTime(mix.radio ? 0.17 * mix.radio ** 1.5 : 0, now, 0.15)
+    if (mix.radio && !radio) radioOn(desk)
+    radio?.loud.setTargetAtTime(mix.radio ? 1.45 * mix.radio ** 1.3 : 0, now, 0.4)
   } else {
     if (mix[part]) void begin(part)
     strength(part, now)
   }
   // Silent parts are switched off, not just turned down.
-  if (!mix[part]) stopping[part] = setTimeout(() => (part === 'radio' ? radioOff?.() : end(part)), 1200)
+  if (!mix[part]) stopping[part] = setTimeout(() => (part === 'radio' ? radio?.stop() : end(part)), 1200)
 }
 
 /** Gets the sounds in this mix ready, so there's no wait after the first tap. */
@@ -330,7 +294,7 @@ export function startSound(onStart: () => void) {
     onStart()
     return () => {
       for (const part of parts) end(part)
-      radioOff?.()
+      radio?.stop()
       desk = null
       live = false
     }

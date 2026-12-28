@@ -96,17 +96,17 @@ function rain(seed: string, secs: number, perSecond: number, big: number, yard: 
       const at = Math.floor(random() * n)
       if (random() > 0.55 + 0.45 * gusts(at / n)) continue
       // Most drops are small. A few have gathered on the leaves first.
-      const size = random() < big ? between(random, 1.4, 2.9) : 0.3 + random() ** 2.4 * 1.1
-      const push = Math.max(2, Math.round(rate * 0.00012 * (0.5 + size)))
-      const force = size ** 1.35 * between(random, 0.5, 1)
+      const size = random() < big ? between(random, 1.2, 1.9) : 0.3 + random() ** 2.4 * 1.1
+      const push = Math.max(9, Math.round(rate * 0.0007 * (0.5 + size)))
+      const force = size ** 1.1 * between(random, 0.5, 1)
       for (let i = 0; i < push; i++) hits[(at + i) % n] += (force * Math.sin((Math.PI * (i + 0.5)) / push)) / push ** 0.55
-      const wet = Math.round(rate * between(random, 0.002, 0.007))
-      for (let i = 0; i < wet; i++) splash[(at + i) % n] += force * 0.13 * hush(random) * (1 - i / wet) ** 2
+      const wet = Math.round(rate * between(random, 0.008, 0.022))
+      for (let i = 0; i < wet; i++) splash[(at + i) % n] += force * 0.05 * hush(random) * Math.sin((Math.PI * i) / wet) ** 2
     }
     const heard = blank(n)
     for (let m = 0; m < 14; m++) {
-      const freq = 290 * 25 ** ((m + random()) / 14)
-      ring(hits, heard, rate, freq, 0.0125 * (1000 / freq) ** 0.5 * between(random, 0.4, 1.5), (random() < 0.5 ? -1 : 1) * between(random, 0.4, 1) * Math.min(1, freq / 1100) ** 0.8)
+      const freq = 150 * 9 ** ((m + random()) / 14)
+      ring(hits, heard, rate, freq, 0.016 * (700 / freq) ** 0.5 * between(random, 0.5, 1.4), (random() < 0.5 ? -1 : 1) * between(random, 0.4, 1) * Math.min(1, 620 / freq) ** 1.1)
     }
     const pan = (s / (spots - 1)) * 1.7 - 0.85
     const [left, right] = [Math.cos(((pan + 1) * Math.PI) / 4), Math.sin(((pan + 1) * Math.PI) / 4)]
@@ -121,8 +121,9 @@ function rain(seed: string, secs: number, perSecond: number, big: number, yard: 
   // Behind it, the same rain falling on mud and leaves.
   level(out, 0.1)
   for (const data of out) {
-    const soft = wash(random, n, rate, 700, 5200)
-    for (let i = 0; i < n; i++) data[i] += soft[i] * yard * (0.7 + 0.6 * gusts(i / n))
+    const soft = wash(random, n, rate, 180, 850)
+    const air = wash(random, n, rate, 500, 1700)
+    for (let i = 0; i < n; i++) data[i] += (soft[i] * 1.5 + air[i] * 0.42) * yard * (0.75 + 0.5 * gusts(i / n))
   }
   return { rate, channels: out }
 }
@@ -151,13 +152,13 @@ function gutter(): Clip {
   const flow = drift(random, 9)
   const channels = [0, 1].map(() => {
     const out = blank(n)
-    for (let k = secs * 150; k > 0; k--) {
+    for (let k = secs * 74; k > 0; k--) {
       const at = Math.floor(random() * n)
       if (random() > 0.4 + 0.6 * flow(at / n)) continue
-      const mm = 0.7 + random() ** 1.9 * 4.4
+      const mm = 2.1 + random() ** 1.5 * 5.6
       bubble(out, rate, at, mm, mm ** 0.35 * random() ** 1.6 * 0.12, random() < 0.35 ? between(random, 0.05, 0.25) : 0)
     }
-    const spray = wash(random, n, rate, 1300, 5200)
+    const spray = wash(random, n, rate, 380, 1900)
     for (let i = 0; i < n; i++) out[i] += spray[i] * 0.16 * (0.6 + 0.7 * flow(i / n))
     return out
   })
@@ -180,9 +181,9 @@ function wind(): Clip {
   const flutter = drift(random, 190)
   const channels = [0, 1].map((side) => {
     const out = blank(n)
-    const [air, low, leaves] = [wash(random, n, rate, 60, 5000), wash(random, n, rate, 30, 170), wash(random, n, rate, 2000, 6500)]
+    const [air, low, leaves] = [wash(random, n, rate, 60, 5000), wash(random, n, rate, 30, 170), wash(random, n, rate, 700, 2300)]
     // Two filters that follow the wandering pitch. Run once to settle, then for real.
-    for (const [times, q, share] of [[1, 3.6, 1], [2.13, 8, 0.17]]) {
+    for (const [times, q, share] of [[1, 3.6, 1], [2.13, 6, 0.07]]) {
       let [band, flat] = [0, 0]
       for (let i = -rate; i < n; i++) {
         const t = (i + side * 1200) / n
@@ -196,7 +197,7 @@ function wind(): Clip {
     }
     for (let i = 0; i < n; i++) {
       const g = gust((i + side * 1200) / n)
-      out[i] += low[i] * (0.3 + g * g) * 2.4 + leaves[i] * g ** 2.2 * (0.35 + 0.65 * flutter(i / n)) * 0.5
+      out[i] += low[i] * (0.3 + g * g) * 2.4 + leaves[i] * g ** 2.2 * (0.5 + 0.5 * flutter(i / n)) * 0.7
     }
     return out
   })
@@ -212,10 +213,10 @@ function thunder(seed: number): Clip {
   const channels = [0, 1].map(() => blank(n))
   const claps = near ? 13 : 9
   for (let k = 0; k < claps; k++) {
-    const start = k ? random() ** 1.5 * (near ? 3.6 : 5) : near ? 0.02 : 0.3
+    const start = k ? random() ** 1.5 * (near ? 3.6 : 5) : 0.3
     const loud = (k ? between(random, 0.25, 0.8) : 1) * Math.exp(-start / 2.4)
-    const cut = (near ? 1500 : 240) * Math.exp(-start / 0.55) + between(random, 75, 150)
-    const [attack, decay] = [(k ? 0.05 : near ? 0.004 : 0.35) + random() * 0.08, between(random, 0.35, 1.25)]
+    const cut = (near ? 330 : 190) * Math.exp(-start / 0.8) + between(random, 70, 130)
+    const [attack, decay] = [between(random, 0.22, 0.6), between(random, 0.7, 1.7)]
     const pan = between(random, -0.6, 0.6)
     let [a, b] = [0, 0]
     const c = 1 - Math.exp((-TAU * cut) / rate)
@@ -223,7 +224,7 @@ function thunder(seed: number): Clip {
       const t = i / rate - start
       a += c * (hush(random) - a)
       b += c * (a - b)
-      const v = b * loud * Math.min(1, t / attack) * Math.exp(-t / decay) * (900 / cut) ** 0.42
+      const v = b * loud * Math.min(1, t / attack) * Math.exp(-t / decay) * (300 / cut) ** 0.42
       channels[0][i] += v * (1 - pan)
       channels[1][i] += v * (1 + pan)
     }
@@ -255,7 +256,7 @@ function croak(out: Clip['channels'], rate: number, at: number, length: number, 
       const pitch = freq * (1 + 0.09 * Math.sin(t * Math.PI)) * between(random, 0.985, 1.015)
       const n = decay * 6 * rate
       for (let i = 0; i < n; i++) {
-        const v = force * share * Math.min(1, i / 6) * Math.exp(-i / rate / decay) * Math.sin((TAU * pitch * i) / rate)
+        const v = force * share * Math.min(1, i / 46) * Math.exp(-i / rate / decay) * Math.sin((TAU * pitch * i) / rate)
         const j = (start + i) % out[0].length
         out[0][j] += v * (1 - pan)
         out[1][j] += v * (1 + pan)
@@ -265,9 +266,9 @@ function croak(out: Clip['channels'], rate: number, at: number, length: number, 
 }
 
 const throats: Array<[number, Array<[number, number, number]>, number, number]> = [
-  [36, [[430, 0.011, 1], [900, 0.008, 0.7], [1560, 0.004, 0.24]], 0.6, -0.45],
-  [66, [[1080, 0.0062, 1], [2160, 0.0036, 0.4]], 0.62, 0.35],
-  [51, [[760, 0.008, 1], [1640, 0.0045, 0.5]], 0.8, 0.05],
+  [30, [[260, 0.016, 1], [520, 0.011, 0.42]], 0.6, -0.4],
+  [42, [[610, 0.012, 1], [1220, 0.007, 0.16]], 0.42, 0.3],
+  [36, [[430, 0.014, 1], [860, 0.009, 0.24]], 0.55, 0.05],
 ]
 
 function frogs(): Clip {
@@ -293,21 +294,19 @@ function crickets(): Clip {
   const n = rate * secs
   const random = seeded('crickets')
   const out = [blank(n), blank(n)]
-  // Chirps per loop, pulses in each, pitch, loudness and side.
-  for (const [chirps, pulses, freq, loud, pan] of [[19, 3, 4350, 0.8, -0.7], [23, 4, 4790, 0.5, 0.75], [14, 3, 4060, 0.6, 0.25], [29, 2, 5230, 0.24, -0.2], [17, 4, 4540, 0.2, 0.9], [21, 3, 4210, 0.2, -0.95]]) {
+  // Trills per loop, pulses in each, pitch, loudness and side. Slow ones, as on a cool wet night.
+  for (const [chirps, pulses, freq, loud, pan] of [[8, 7, 2380, 0.8, -0.6], [10, 5, 2610, 0.45, 0.7], [7, 8, 2190, 0.55, 0.2], [11, 6, 2820, 0.16, -0.2]]) {
     const wander = drift(random, 9)
     for (let k = 0; k < chirps; k++) {
       // Now and then one stops to listen.
-      if (random() < 0.08) continue
-      const at = ((k + between(random, -0.03, 0.03) + 1) / chirps) * secs
+      if (random() < 0.1) continue
+      const at = ((k + between(random, -0.05, 0.05) + 1) / chirps) * secs
       for (let p = 0; p < pulses; p++) {
-        const length = Math.round(rate * 0.0165)
-        const start = Math.round((at + p * 0.0285) * rate)
-        const force = loud * (0.65 + (0.35 * p) / pulses) * (0.7 + 0.3 * wander(k / chirps))
-        let phase = 0
+        const length = Math.round(rate * 0.034)
+        const start = Math.round((at + p * 0.042) * rate)
+        const force = loud * Math.sin((Math.PI * (p + 0.6)) / (pulses + 0.2)) * (0.6 + 0.4 * wander(k / chirps))
         for (let i = 0; i < length; i++) {
-          phase += (TAU * freq * (1.012 - (0.03 * i) / length)) / rate
-          const v = force * Math.sin((Math.PI * i) / length) ** 1.4 * (Math.sin(phase) + 0.08 * Math.sin(phase * 2))
+          const v = force * Math.sin((Math.PI * i) / length) ** 2 * Math.sin((TAU * freq * i) / rate)
           const j = (start + i) % n
           out[0][j] += v * (1 - pan)
           out[1][j] += v * (1 + pan)
@@ -319,7 +318,7 @@ function crickets(): Clip {
   const swell = drift(random, 6)
   for (let i = 0; i < n; i++) {
     const t = i / rate
-    const v = 0.05 * (0.3 + 0.7 * swell(i / n)) * Math.max(0, Math.sin(TAU * 47 * t)) ** 1.5 * Math.sin(TAU * 3150 * t)
+    const v = 0.045 * (0.3 + 0.7 * swell(i / n)) * (0.5 + 0.5 * Math.sin(TAU * 21 * t)) * Math.sin(TAU * 2000 * t)
     out[0][i] += v
     out[1][i] += v * 0.7
   }
@@ -335,23 +334,23 @@ function fire(): Clip {
   const mood = drift(random, 13)
   const channels = [0, 1].map(() => {
     const out = blank(n)
-    const [low, hiss] = [wash(random, n, rate, 45, 260), wash(random, n, rate, 1400, 6500)]
+    const [low, hiss] = [wash(random, n, rate, 45, 300), wash(random, n, rate, 500, 1900)]
     const lick = drift(random, secs * 7)
     for (let i = 0; i < n; i++) out[i] = low[i] * (0.3 + lick(i / n) ** 2) * 1.1 + hiss[i] * 0.05 * (0.5 + mood(i / n))
     return out
   })
-  for (let k = secs * 34; k > 0; k--) {
+  for (let k = secs * 13; k > 0; k--) {
     const at = Math.floor(random() * n)
     if (random() > 0.25 + 0.75 * mood(at / n)) continue
-    const big = random() ** 7
+    const big = random() ** 5 * 0.6
     const pan = between(random, -0.6, 0.6)
     const snaps = big > 0.35 ? 1 + Math.floor(random() * 4) : 1
     for (let s = 0, when = at; s < snaps; s++, when += Math.floor(rate * between(random, 0.006, 0.045))) {
-      const [freq, decay] = [between(random, 900, 5200) * (1 - big * 0.55), between(random, 0.0006, 0.003) * (1 + big * 3)]
-      const force = (0.05 + big * 1.1) * between(random, 0.5, 1)
+      const [freq, decay] = [between(random, 380, 1500) * (1 - big * 0.5), between(random, 0.003, 0.009) * (1 + big)]
+      const force = (0.03 + big * 0.42) * between(random, 0.5, 1)
       const length = decay * 7 * rate
       for (let i = 0; i < length; i++) {
-        const v = force * Math.exp(-i / rate / decay) * (0.6 * Math.sin((TAU * freq * i) / rate) + 0.6 * hush(random))
+        const v = force * Math.min(1, i / 40) * Math.exp(-i / rate / decay) * (Math.sin((TAU * freq * i) / rate) + 0.12 * hush(random))
         const j = (when + i) % n
         channels[0][j] += v * (1 - pan)
         channels[1][j] += v * (1 + pan)
@@ -375,7 +374,7 @@ function snore(): Clip {
       const part = t / length
       const force = Math.sin(Math.PI * part ** 0.8) ** 0.9 * between(random, 0.55, 1)
       const at = Math.round((begin + t) * rate)
-      for (let i = 0; i < rate * 0.011; i++) throat[(at + i) % n] += force * hush(random) * Math.exp(-i / rate / 0.0032)
+      for (let i = 0; i < rate * 0.011; i++) throat[(at + i) % n] += force * 0.5 * hush(random) * Math.sin((Math.PI * i) / (rate * 0.011)) ** 2
       t += 1 / ((25 + 17 * Math.sin(Math.PI * part)) * deep * between(random, 0.93, 1.07))
     }
     // Out: a sigh through the lips.
@@ -385,65 +384,61 @@ function snore(): Clip {
     }
   }
   const out = blank(n)
-  for (const [freq, decay, gain] of [[215, 0.007, 1], [520, 0.0042, 0.75], [1180, 0.0022, 0.3], [2300, 0.0012, 0.1]]) ring(throat, out, rate, freq, decay, gain)
-  for (const [freq, decay, gain] of [[430, 0.0022, 0.9], [960, 0.0042, 0.42]]) ring(breath, out, rate, freq, decay, gain)
+  for (const [freq, decay, gain] of [[150, 0.009, 1], [330, 0.006, 0.6], [640, 0.003, 0.16]]) ring(throat, out, rate, freq, decay, gain)
+  for (const [freq, decay, gain] of [[380, 0.0022, 1.5], [760, 0.003, 0.5]]) ring(breath, out, rate, freq, decay, gain)
   return { rate, channels: level([out], 0.07) }
 }
 
-/** A dog two houses away. */
-function bark(seed: number): Clip {
-  const rate = 22050
-  const random = seeded(`bark ${seed}`)
-  const length = between(random, 0.15, 0.2)
-  const n = Math.round(rate * (length + 0.16))
-  const source = blank(n)
-  const top = between(random, 560, 640)
-  let phase = 0
-  for (let i = 0; i < rate * length; i++) {
-    const t = i / rate / length
-    const pitch = top * (0.62 + 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.25) ** 0.7) - 0.3 * t)
-    phase += pitch / rate
-    const env = Math.min(1, t / 0.07) * (1 - t) ** 1.2
-    source[i] = env * ((2 * (phase % 1) - 1) * 0.75 + hush(random) * 0.5)
-  }
+/** An owl on the ridge: two round notes, the second one longer. */
+function owl(seed: number): Clip {
+  const rate = 16000
+  const random = seeded(`owl ${seed}`)
+  const n = Math.round(rate * 2.4)
   const out = blank(n)
-  for (const [freq, decay, gain] of [[640, 0.0036, 0.8], [1230, 0.003, 1.3], [2250, 0.0018, 1]]) ring(source, out, rate, freq, decay, gain)
-  return { rate, channels: level([out], 0.16) }
+  const top = between(random, 372, 398)
+  const breath = blank(n)
+  for (const [at, length, loud] of [[0.05, 0.3, 0.6], [0.62, 1.15, 1]]) {
+    let phase = 0
+    for (let i = 0; i < length * rate; i++) {
+      const t = i / rate / length
+      phase += (TAU * top * (0.94 + 0.06 * Math.sin(Math.PI * Math.min(1, t * 1.3)) - 0.05 * t * t) * (1 + 0.006 * Math.sin(TAU * 5.4 * t * length) * t)) / rate
+      const env = loud * smooth(clamp(t / 0.22)) * smooth(clamp((1 - t) / 0.5))
+      const j = Math.round(at * rate) + i
+      out[j] += env * (Math.sin(phase) + 0.09 * Math.sin(phase * 2) + 0.03 * Math.sin(phase * 3))
+      breath[j] += env * hush(random) * 0.05
+    }
+  }
+  ring(breath, out, rate, top, 0.004, 0.5)
+  return { rate, channels: level([out], 0.12) }
 }
 
-/** The pressure cooker: a splutter, then steam lifts the weight and it sings. */
-function whistle(seed: number): Clip {
-  const rate = 32000
-  const random = seeded(`whistle ${seed}`)
-  const [wait, hold, fall] = [0.7, between(random, 1.3, 1.9), 0.75]
-  const n = Math.round(rate * (wait + hold + fall))
-  const [steam, out] = [blank(n), blank(n)]
-  const wobble = drift(random, 46)
-  let phase = 0
-  let [soft, slow] = [0, 0]
-  for (let i = 0; i < n; i++) {
-    const t = i / rate
-    // Spitting first, in quick uneven puffs.
-    const spit = t < wait ? (t / wait) ** 1.6 * 0.35 * Math.max(0, Math.sin(TAU * (9 * t + 5 * t * t))) ** 3 : 0
-    const sing = smooth(clamp((t - wait + 0.1) / 0.24)) * (1 - smooth(clamp((t - wait - hold) / fall)))
-    const pitch = (2350 + 330 * smooth(clamp((t - wait) / 0.5)) - 900 * clamp((t - wait - hold) / fall) ** 1.4) * (1 + 0.018 * (wobble(i / n) - 0.5) + 0.006 * Math.sin(TAU * 11 * t))
-    phase += (TAU * pitch) / rate
-    const white = hush(random)
-    soft += 0.55 * (white - soft)
-    slow += 0.2 * (soft - slow)
-    steam[i] = (soft - slow) * (spit + sing * (0.75 + 0.25 * wobble((i / n) * 3)))
-    out[i] = sing * (0.12 * Math.sin(phase) + 0.035 * Math.sin(phase * 2) + 0.014 * Math.sin(phase * 3)) * (0.8 + 0.4 * wobble((i / n) * 5))
+/** Supper simmering: slow, thick bubbles under a loose lid, and steam. */
+function pot(): Clip {
+  const rate = 16000
+  const secs = 14
+  const n = rate * secs
+  const random = seeded('pot')
+  const boil = drift(random, 11)
+  const out = blank(n)
+  for (let k = secs * 17; k > 0; k--) {
+    const at = Math.floor(random() * n)
+    if (random() > 0.35 + 0.65 * boil(at / n)) continue
+    const [freq, decay, loud] = [between(random, 130, 330), between(random, 0.018, 0.04), 0.3 + random() * 0.4]
+    let phase = 0
+    for (let i = 0; i < decay * 6 * rate; i++) {
+      const t = i / rate
+      phase += (TAU * freq * (1 + 5 * t)) / rate
+      out[(at + i) % n] += loud * Math.min(1, i / 240) * Math.exp(-t / decay) * Math.sin(phase)
+    }
   }
-  const body = blank(n)
-  for (const [freq, decay, gain] of [[2500, 0.0009, 0.5], [3900, 0.0005, 0.35], [1200, 0.001, 0.3]]) ring(steam, body, rate, freq, decay, gain)
-  for (let i = 0; i < n; i++) out[i] += body[i] * 0.6 + steam[i] * 0.2
-  for (let i = 0; i < rate * 0.05; i++) out[n - 1 - i] *= i / (rate * 0.05)
-  return { rate, channels: level([out], 0.09) }
+  const steam = wash(random, n, rate, 200, 900)
+  for (let i = 0; i < n; i++) out[i] += steam[i] * (0.8 + 0.8 * boil(i / n + 0.03))
+  return { rate, channels: level([out], 0.08) }
 }
 
 export const recipes = {
-  drizzle: () => rain('drizzle', 11, 105, 0.05, 0.012),
-  downpour: () => rain('downpour', 13, 1900, 0.012, 0.055),
+  drizzle: () => rain('drizzle', 17, 150, 0.02, 0.62),
+  downpour: () => rain('downpour', 15, 1500, 0.004, 1.25),
   gutter,
   wind,
   frogs,
@@ -454,9 +449,8 @@ export const recipes = {
   thunder1: () => thunder(1),
   thunder2: () => thunder(2),
   thunder3: () => thunder(3),
-  bark0: () => bark(0),
-  bark1: () => bark(1),
-  whistle0: () => whistle(0),
-  whistle1: () => whistle(1),
+  owl0: () => owl(0),
+  owl1: () => owl(1),
+  pot,
 }
 export type Recipe = keyof typeof recipes

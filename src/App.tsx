@@ -18,20 +18,20 @@ const names: Record<Part, string> = {
   thunder: 'Thunder',
   frogs: 'Frogs',
   crickets: 'Crickets',
-  dog: 'Dog',
+  owl: 'Owl',
   bell: 'Bell',
-  cooker: 'Cooker',
+  pot: 'Pot',
   radio: 'Radio',
   fire: 'Fire',
   snore: 'Snores',
 }
 
-const evening = only({ rain: 0.55, gutter: 0.35, wind: 0.2, thunder: 0.4, frogs: 0.4, fire: 0.3 })
+const evening = only({ rain: 0.55, gutter: 0.3, wind: 0.2, radio: 0.45, fire: 0.35 })
 const moods: Array<[string, Mix]> = [
-  ['Drizzle', only({ rain: 0.3, gutter: 0.4, wind: 0.1, crickets: 0.2, bell: 0.3 })],
-  ['Kitchen', only({ rain: 0.5, gutter: 0.2, cooker: 0.5, radio: 0.5, fire: 0.55 })],
-  ['Storm', only({ rain: 0.95, gutter: 0.75, wind: 0.75, thunder: 0.85 })],
-  ['Night', only({ rain: 0.45, frogs: 0.5, crickets: 0.4, dog: 0.35, snore: 0.3 })],
+  ['Drizzle', only({ rain: 0.3, gutter: 0.35, wind: 0.15, crickets: 0.25, bell: 0.4 })],
+  ['Kitchen', only({ rain: 0.45, pot: 0.5, radio: 0.55, fire: 0.55 })],
+  ['Storm', only({ rain: 0.95, gutter: 0.5, wind: 0.7, thunder: 0.8 })],
+  ['Night', only({ rain: 0.4, frogs: 0.35, crickets: 0.4, owl: 0.5, radio: 0.3 })],
 ]
 const same = (a: Mix, b: Mix) => parts.every((part) => a[part] === b[part])
 
@@ -52,7 +52,7 @@ const naps: Array<[string, number | null]> = [
   ['2 hours', 120],
 ]
 
-/** A glass that fills up. Slide to set the level, or tap to turn it on and off. */
+/** A lamp in a window that fills up with light. Slide to set the level, or tap to turn it on and off. */
 function Glass({ part, level, onChange, onTap }: { part: Part; level: number; onChange: (level: number) => void; onTap: () => void }) {
   const start = useRef<{ y: number; level: number; moved: boolean } | null>(null)
   const press = (event: PointerEvent<HTMLDivElement>) => {
@@ -76,8 +76,10 @@ function Glass({ part, level, onChange, onTap }: { part: Part; level: number; on
     <label className="part">
       <input type="range" min="0" max="100" step="5" value={Math.round(level * 100)} onChange={(event) => onChange(Number(event.target.value) / 100)} />
       <span className="glass" data-on={level > 0 || undefined} style={{ '--level': level } as CSSProperties} onPointerDown={press} onPointerMove={slide} onPointerUp={letGo} onPointerCancel={letGo} onClick={(event) => event.preventDefault()}>
-        <span className="water" />
         <Glyph part={part} />
+        <span className="light">
+          <Glyph part={part} />
+        </span>
       </span>
       <span className="name">{names[part]}</span>
     </label>
@@ -193,7 +195,7 @@ export default function App() {
 
   async function send() {
     const heard = parts.filter((part) => mix[part]).map((part) => names[part].toLowerCase())
-    const list = heard.length > 1 ? `${heard.slice(0, -1).join(', ')} and ${heard.at(-1)}` : (heard[0] ?? 'silence')
+    const list = heard.length > 1 ? `${heard.slice(0, -1).join(', ')} and ${heard[heard.length - 1]}` : (heard[0] ?? 'silence')
     const result = await share(`A rainy evening under a tin roof, with ${list}.`, `${location.href.split('#')[0]}#${write(mix)}`)
     setNote(result === 'copied' ? 'Link to this mix copied.' : result === 'failed' ? 'That didn’t work here.' : '')
   }
@@ -215,7 +217,7 @@ export default function App() {
       <main className="porch">
         <div className="hole" ref={hole}>
           {hint && <p className="call">{hint}</p>}
-          {playing && !touched && !hint && <p className="call later">Slide a glass, or tap things in the picture</p>}
+          {playing && !touched && !hint && <p className="call later">Slide a sound, or tap the picture</p>}
         </div>
         <div className="moods" role="group" aria-label="Ready mixes">
           {moods.map(([name, mood]) => (

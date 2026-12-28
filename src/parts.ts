@@ -1,7 +1,7 @@
 import { between, seeded } from './kit/maths.ts'
 
 /** Everything that can be heard, in the order it's shown. */
-export const parts = ['rain', 'gutter', 'wind', 'thunder', 'frogs', 'crickets', 'dog', 'bell', 'cooker', 'radio', 'fire', 'snore'] as const
+export const parts = ['rain', 'gutter', 'wind', 'thunder', 'frogs', 'crickets', 'owl', 'bell', 'pot', 'radio', 'fire', 'snore'] as const
 export type Part = (typeof parts)[number]
 /** How much of each part there is, from 0 to 1. */
 export type Mix = Record<Part, number>
