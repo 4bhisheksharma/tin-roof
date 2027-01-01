@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Icon } from './Icon.tsx'
 
 /** A dialog. The browser handles focus, the Escape key and keeping the page behind it still. */
-export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ open, title, className, onClose, children }: { open: boolean; title: string; className?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
 
@@ -21,7 +21,7 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={className ? `sheet ${className}` : 'sheet'}
       aria-labelledby={id}
       onClose={onClose}
       onClick={(event) => {

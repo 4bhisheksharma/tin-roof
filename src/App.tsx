@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react'
 import { Glyph } from './glyphs.tsx'
 import { Bar } from './kit/Bar.tsx'
+import { Help } from './kit/Help.tsx'
 import { Icon } from './kit/Icon.tsx'
 import { clamp } from './kit/maths.ts'
 import { recall, remember } from './kit/memory.ts'
@@ -96,6 +97,7 @@ export default function App() {
   const [touched, setTouched] = useState(false)
   const [idle, setIdle] = useState(false)
   const [timer, setTimer] = useState(false)
+  const [help, setHelp] = useState(false)
   const [nap, setNap] = useState<{ minutes: number; until: number } | null>(null)
   const [left, setLeft] = useState(0)
   const [asleep, setAsleep] = useState(false)
@@ -213,6 +215,9 @@ export default function App() {
         <button type="button" className="tool" aria-label="Share this mix" title="Share this mix" onClick={send}>
           <Icon name="share" />
         </button>
+        <button type="button" className="tool" aria-label="Help" title="Help" onClick={() => setHelp(true)}>
+          <Icon name="help" />
+        </button>
       </Bar>
       <main className="porch">
         <div className="hole" ref={hole}>
@@ -252,6 +257,16 @@ export default function App() {
         </div>
         <p>The rain fades out over the last few minutes, and the lamps go out with it.</p>
       </Sheet>
+      <Help
+        open={help}
+        title="How to listen"
+        onClose={() => setHelp(false)}
+        steps={[
+          ['Mix sounds', 'Drag any glass slider up or down — or tap elements in the scene — to shape the rain, thunder, frogs, fire, and radio.'],
+          ['Moods', 'Pick a preset at the top for an instant balance, then tune it to your taste.'],
+          ['Sleep timer', 'Set the clock at the top to gently fade the evening to silence after you drift off.'],
+        ]}
+      />
     </div>
   )
 }
