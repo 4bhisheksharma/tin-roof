@@ -23,11 +23,16 @@ export function Steps({ steps }: { steps: readonly Step[] }) {
 export function PartOf() {
   return (
     <p className="part-of">
-      This is part of{' '}
-      <a href="https://usethisweb.com" target="_blank" rel="noopener">
-        usethisweb.com
+      <span>
+        This is part of{' '}
+        <a href="https://usethisweb.com" target="_blank" rel="noopener">
+          usethisweb.com
+        </a>
+      </span>
+      <a href="/support">
+        <Icon name="momo" />
+        Buy me a momo
       </a>
-      , a collection of small sites. · <a href="/support">Buy me a momo</a>
     </p>
   )
 }

@@ -262,9 +262,9 @@ export default function App() {
         title="How to listen"
         onClose={() => setHelp(false)}
         steps={[
-          ['Mix sounds', 'Drag any glass slider up or down — or tap elements in the scene — to shape the rain, thunder, frogs, fire, and radio.'],
-          ['Moods', 'Pick a preset at the top for an instant balance, then tune it to your taste.'],
-          ['Sleep timer', 'Set the clock at the top to gently fade the evening to silence after you drift off.'],
+          ['Mix sounds', 'Slide any sound up or down. You can also tap things in the picture.'],
+          ['Moods', 'Pick Drizzle, Kitchen, Storm or Night for a mix that’s ready to go.'],
+          ['Sleep timer', 'Tap the clock at the top and the sounds fade out slowly after you fall asleep.'],
         ]}
       />
     </div>

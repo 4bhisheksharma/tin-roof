@@ -12,18 +12,17 @@ export function SoundButton() {
   )
 }
 
-/** The strip along the top of every site: its mark, which leads to Use This Web, its name, and a few tools. */
-export function Bar({
-  name,
-  supportCurrent,
-  backTo,
-  children,
-}: {
+interface Props {
   name: ReactNode
-  supportCurrent?: boolean
-  backTo?: { href: string; label: string }
+  /** The name of the site to go back to, on a page beside the site itself. */
+  back?: string
+  /** A page that makes no sound has no need of the sound button. */
+  quiet?: boolean
   children?: ReactNode
-}) {
+}
+
+/** The strip along the top of every site: its mark, which leads to Use This Web, its name, and a few tools. */
+export function Bar({ name, back, quiet, children }: Props) {
   return (
     <header className="bar">
       <a className="home" href="https://usethisweb.com" aria-label="Use This Web, home of this and other small sites" title="Use This Web">
@@ -32,21 +31,17 @@ export function Bar({
       <h1 className="bar-name">{name}</h1>
       <div className="bar-tools">
         {children}
-        {backTo && (
-          <a className="tool" href={backTo.href} aria-label={backTo.label} title={backTo.label}>
+        {back ? (
+          <a className="bar-back" href="/" aria-label={`Back to ${back}`}>
             <Icon name="left" />
+            Back
+          </a>
+        ) : (
+          <a className="tool momo-link" href="/support" aria-label="Buy me a momo" title="Buy me a momo">
+            <Icon name="momo" />
           </a>
         )}
-        <a
-          className="tool"
-          href="/support"
-          aria-current={supportCurrent ? 'page' : undefined}
-          aria-label="Buy me a momo · Support Use This Web"
-          title="Buy me a momo"
-        >
-          <Icon name="momo" />
-        </a>
-        <SoundButton />
+        {!back && !quiet && <SoundButton />}
       </div>
     </header>
   )

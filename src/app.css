@@ -370,3 +370,11 @@ body {
     animation: leave 1ms 9s forwards;
   }
 }
+
+/* No room for the name on the narrowest phones. The mark beside it stays. */
+@media (max-width: 21rem) {
+  .bar-name {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}

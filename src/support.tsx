@@ -10,6 +10,6 @@ import { Support } from './kit/Support.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Support siteName="Tin Roof" />
+    <Support siteName="Tin Roof" line="If the rain sent you to sleep, a plate of momo would be nice when you wake up." />
   </StrictMode>,
 )

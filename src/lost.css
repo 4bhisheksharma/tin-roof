@@ -1,0 +1,22 @@
+/* The page for addresses that lead nowhere. */
+.lamplight {
+  opacity: 0;
+  transition: opacity 900ms;
+}
+
+.lost[data-on] .lamplight {
+  opacity: 1;
+}
+
+.streaks {
+  animation: streaks 2.4s infinite linear;
+}
+
+@keyframes streaks {
+  from {
+    transform: translateY(-160px);
+  }
+  to {
+    transform: translateY(40px);
+  }
+}
